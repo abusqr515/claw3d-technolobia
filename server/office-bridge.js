@@ -69,8 +69,27 @@ const start = ({ localBase, token }) => {
   };
 
   void run();
+
+  // دفع اللقطة كل ٦٠ ثانية من السيرفر نفسه، مش من الشاشة، عشان يشتغل حتى
+  // لو محدش فاتح مركز التحكم.
+  const push = async () => {
+    try {
+      await fetch(`${localBase}/api/office/engine-sync`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}` },
+      });
+    } catch (error) {
+      console.warn(`[office-bridge] snapshot push failed: ${String(error).slice(0, 80)}`);
+    }
+  };
+  void push();
+  const pushTimer = setInterval(() => {
+    if (!stopped) void push();
+  }, 60000);
+
   return () => {
     stopped = true;
+    clearInterval(pushTimer);
   };
 };
 
