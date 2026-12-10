@@ -77,13 +77,20 @@ const toMessage = (row: BusRow): WaMessage => {
 /** كل رسايل نافذة واتساب، الأقدم الأول. */
 export const readWaThread = async (limit = 120): Promise<WaMessage[]> => {
   if (!isOfficeDbConfigured()) return [];
-  const url = `${officeDbBaseUrl()}/rest/v1/agent_messages?select=id,from_agent,to_agent,message_type,payload,status,created_at&message_type=eq.${WA_TYPE}&order=id.desc&limit=${limit}`;
+  const url = `${officeDbBaseUrl()}/rest/v1/agent_messages?select=id,from_agent,to_agent,message_type,payload,status,created_at&message_type=eq.owner_command&order=id.desc&limit=${limit}`;
   const res = await fetch(url, { headers: headers(), cache: "no-store" });
   if (!res.ok) {
     throw new OfficeDbError(`read wa thread failed with status ${res.status}`, res.status, "");
   }
   const rows = (await res.json()) as BusRow[];
-  return Array.isArray(rows) ? rows.reverse().map(toMessage) : [];
+  if (!Array.isArray(rows)) return [];
+  return rows
+    .filter((row) => {
+      const payload = (row.payload ?? {}) as Record<string, unknown>;
+      return payload.kind === WA_TYPE;
+    })
+    .reverse()
+    .map(toMessage);
 };
 
 /** رسالة المالك الخارجة. بتتسجل مرة واحدة، والرد بيرجع مربوط بيها بـclient_id. */
@@ -108,8 +115,9 @@ export const appendWaMessage = async (params: {
     body: JSON.stringify({
       from_agent: safeBusAgent(params.fromAgent),
       to_agent: safeBusAgent(params.toAgent),
-      message_type: WA_TYPE,
+      message_type: "owner_command",
       payload: {
+        kind: WA_TYPE,
         text,
         direction: params.direction,
         brain: params.brain,
@@ -119,7 +127,7 @@ export const appendWaMessage = async (params: {
         reply_to: params.replyTo,
         at,
       },
-      status: params.direction === "out" ? "Stored" : "Received",
+      status: "Unread",
     }),
   });
   if (!res.ok) {
