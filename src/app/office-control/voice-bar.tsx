@@ -412,15 +412,17 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
       }
       if (name === "assign_task") {
         const raw = args as Record<string, unknown>;
-        let agentName = clean(
+        // كود الوكيل لاتيني (A1/W01) فمينفعش يمشي على clean اللي بيشيل اللاتيني.
+        let agentName = String(
           raw.agent_name ??
             raw.agentName ??
             raw.agent ??
             raw.name ??
             raw.code ??
             raw.agent_code ??
-            raw.agentCode,
-        );
+            raw.agentCode ??
+            "",
+        ).trim();
         const title = clean(args.title);
         if (!agentName) {
           const hit = `${heardRef.current} ${title}`.match(/\b([A-Za-z][0-9]{1,2})\b/);
