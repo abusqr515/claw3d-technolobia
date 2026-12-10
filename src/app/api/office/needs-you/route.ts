@@ -7,6 +7,7 @@ import {
   decideApproval,
   isOfficeDbConfigured,
   readPendingApprovals,
+  readDecidedApprovals,
 } from "@/lib/server/office-db";
 import { pushOfficeSnapshotSoon } from "@/lib/server/office-engine-sync";
 
@@ -33,7 +34,17 @@ export async function GET(request: Request) {
   }
   try {
     const rows = await readPendingApprovals();
-    return NextResponse.json({ source: "database", count: rows.length, rows }, { headers: NO_STORE });
+    let decided: Awaited<ReturnType<typeof readDecidedApprovals>> = [];
+    try {
+      decided = await readDecidedApprovals();
+    } catch (error) {
+      const detail = error instanceof OfficeDbError ? error.detail : "";
+      console.warn(`[office-needs-you] decided read failed: ${detail}`);
+    }
+    return NextResponse.json(
+      { source: "database", count: rows.length, rows, decided },
+      { headers: NO_STORE },
+    );
   } catch (error) {
     const detail = error instanceof OfficeDbError ? error.detail : "";
     console.warn(`[office-needs-you] read failed: ${detail}`);

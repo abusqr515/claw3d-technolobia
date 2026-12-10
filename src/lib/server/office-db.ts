@@ -172,6 +172,30 @@ export const readPendingApprovals = async (limit = 100): Promise<OfficeApprovalR
   return rows.filter((row) => (row.meta ?? {}).is_test !== true);
 };
 
+/** Recently decided requests, newest first: what was decided, when, and by whom. */
+export const readDecidedApprovals = async (limit = 5) => {
+  const url = `${officeDbBaseUrl()}/rest/v1/approval_requests?select=id,task_id,agent_code,action_type,status,created_at,summary,decided_at,meta&status=in.(Approved,Rejected)&order=decided_at.desc&limit=${limit}`;
+  const res = await fetch(url, { headers: dbHeaders(), cache: "no-store" });
+  if (!res.ok) throw await readFailure("read decided approvals", res);
+  const rows = (await res.json()) as Array<{
+    id: string;
+    status: string;
+    summary: string | null;
+    decided_at: string | null;
+    meta?: Record<string, unknown> | null;
+  }>;
+  if (!Array.isArray(rows)) return [];
+  return rows
+    .filter((row) => (row.meta ?? {}).is_test !== true)
+    .map((row) => ({
+      id: row.id,
+      status: row.status,
+      summary: row.summary,
+      decided_at: row.decided_at,
+      decided_by: typeof row.meta?.decided_by === "string" ? row.meta.decided_by : null,
+    }));
+};
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Records the owner's decision on one pending request. Only a Pending row can be decided. */
