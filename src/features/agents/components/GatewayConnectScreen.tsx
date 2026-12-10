@@ -48,10 +48,18 @@ const ADAPTER_ORDER: StudioGatewayAdapterType[] = [
   "custom",
 ];
 
-const STATUS_COPY: Record<GatewayStatus, string> = {
-  connected: "المكتب متصل وجاهز.",
-  connecting: "جارٍ توصيل المكتب…",
-  disconnected: "المكتب غير متصل دلوقتي.",
+// الشريط الأعلى: حالة قصيرة بس. الجملة الكاملة تتحكي مرة واحدة في نص المودال.
+const STATUS_SHORT: Record<GatewayStatus, string> = {
+  connected: "متصل",
+  connecting: "جارٍ التوصيل…",
+  disconnected: "غير متصل",
+};
+
+const STATUS_FULL: Record<GatewayStatus, string> = {
+  connected: "المكتب متصل وجاهز. الوكلاء شغالين على الأرض.",
+  connecting: "جارٍ توصيل المكتب… استنى لحظة.",
+  disconnected:
+    "المكتب غير متصل دلوقتي. توصيل المكتب بيشغّل الوكلاء على الأرض ويخلي الشات والمهام يشتغلوا.",
 };
 
 const AR_ERROR: Record<string, string> = {
@@ -121,14 +129,12 @@ export const GatewayConnectScreen = ({
           ) : (
             <span className={`h-2.5 w-2.5 ${statusDotClass}`} />
           )}
-          <p className="text-sm font-semibold text-foreground">{STATUS_COPY[status]}</p>
+          <p className="text-sm font-semibold text-foreground">{STATUS_SHORT[status]}</p>
         </div>
       </div>
 
       <div className="ui-card px-4 py-5 sm:px-6">
-        <p className="text-sm text-foreground/90">
-          توصيل المكتب بيشغّل الوكلاء على الأرض ويخلي الشات والمهام يشتغلوا.
-        </p>
+        <p className="text-sm leading-relaxed text-foreground/90">{STATUS_FULL[status]}</p>
         <p className="mt-2 text-xs text-muted-foreground">
           المسار الحالي: <span className="text-foreground">{activeLabel}</span>
         </p>

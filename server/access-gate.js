@@ -151,6 +151,9 @@ function createAccessGate(options) {
   // A fixed human entry code, separate from the API token: a code that rotates
   // every 30 minutes with no delivery channel locks the owner out.
   const entryCode = String(options?.entryCode ?? process.env.STUDIO_ENTRY_CODE ?? "").trim();
+  // A second code used only for automated tests on a staging service. It is empty
+  // wherever STUDIO_TEST_CODE is unset, so production accepts it from nobody.
+  const testCode = String(options?.testCode ?? process.env.STUDIO_TEST_CODE ?? "").trim();
 
   const enabled = Boolean(token);
   const rateLimiter = createRateLimiter(10, 5 * 60_000);
@@ -254,6 +257,7 @@ function createAccessGate(options) {
         (safeCompare(submitted, entryCodeFor(windowIndex)) ||
           safeCompare(submitted, entryCodeFor(windowIndex - 1)) ||
           (entryCode.length > 0 && safeCompare(submitted, entryCode)) ||
+          (testCode.length > 0 && safeCompare(submitted, testCode)) ||
           safeCompare(submitted, token));
       if (codeOk) {
         // A correct code always wins: it clears the lock immediately.
