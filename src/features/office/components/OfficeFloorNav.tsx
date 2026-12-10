@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { arNum } from "@/lib/office/ar-num";
 import { ChevronDown, ChevronRight } from "lucide-react";
 
 import {
@@ -93,7 +94,7 @@ const renderFloorButton = (params: {
         <span>{floor.shortLabel}</span>
         {floor.enabled ? (
           <span>
-            الحاضرون {rosterCount} | {ROSTER_STATUS_LABEL[rosterStatus] ?? rosterStatus}
+            الحاضرون {arNum(rosterCount)} | {ROSTER_STATUS_LABEL[rosterStatus] ?? rosterStatus}
           </span>
         ) : (
           <span>مقفول</span>
@@ -229,7 +230,7 @@ export function OfficeFloorNav({
         <div className="mt-1 flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-white/45">
           <span>{PROVIDER_LABEL[activeFloor.provider]}</span>
           <span>
-            الحاضرون {activeRoster?.entries.length ?? 0} | {ROSTER_STATUS_LABEL[activeRoster?.status ?? "idle"] ?? "خامل"}
+            الحاضرون {arNum(activeRoster?.entries.length ?? 0)} | {ROSTER_STATUS_LABEL[activeRoster?.status ?? "idle"] ?? "خامل"}
           </span>
         </div>
       </section>

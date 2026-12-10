@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { arNum } from "@/lib/office/ar-num";
 import { useRouter } from "next/navigation";
 import { MessageSquare, ChevronDown, ChevronLeft, ChevronRight, Mic } from "lucide-react";
 import { RetroOffice3D } from "@/features/retro-office/RetroOffice3D";
@@ -5230,8 +5231,8 @@ export function OfficeScreen({
             <span>سجل أحداث الوكلاء</span>
             <div className="flex items-center gap-2">
               <span className="text-[10px] text-cyan-100/45">
-                وكلاء {state.agents.length} | أحداث{" "}
-                {filteredOpenClawLogEntries.length}/{openClawLogEntries.length}
+                وكلاء {arNum(state.agents.length)} | أحداث{" "}
+                {arNum(filteredOpenClawLogEntries.length)}/{arNum(openClawLogEntries.length)}
               </span>
               <button
                 type="button"

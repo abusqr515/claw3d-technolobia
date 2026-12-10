@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import type { GatewayStatus } from "@/lib/gateway/GatewayClient";
 import type { StudioGatewayAdapterType, StudioGatewaySettings } from "@/lib/studio/settings";
 import { RunningAvatarLoader } from "@/features/agents/components/RunningAvatarLoader";
+import { arNum } from "@/lib/office/ar-num";
 
 type GatewayConnectScreenProps = {
   gatewayUrl: string;
@@ -98,6 +99,22 @@ export const GatewayConnectScreen = ({
 }: GatewayConnectScreenProps) => {
   const [showToken, setShowToken] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  // The owner never has to press "connect": the office retries on its own three
+  // times with a quiet Arabic line, and only then offers the button.
+  const [autoAttempts, setAutoAttempts] = useState(0);
+  const autoRetryActive = status !== "connected" && status !== "connecting";
+  useEffect(() => {
+    if (!autoRetryActive) {
+      setAutoAttempts(0);
+      return;
+    }
+    if (autoAttempts >= 3) return;
+    const timer = setTimeout(() => {
+      setAutoAttempts((count) => count + 1);
+      onConnect();
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [autoRetryActive, autoAttempts, onConnect]);
   const tokenOptional =
     selectedAdapterType === "hermes" ||
     selectedAdapterType === "demo" ||
@@ -139,9 +156,17 @@ export const GatewayConnectScreen = ({
           المسار الحالي: <span className="text-foreground">{activeLabel}</span>
         </p>
 
+        {autoRetryActive && autoAttempts < 3 ? (
+          <div className="mt-4 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+            <RunningAvatarLoader size={16} trackWidth={32} inline />
+            بصحّي المكتب… محاولة {arNum(Math.min(autoAttempts + 1, 3))} من {arNum(3)}
+          </div>
+        ) : null}
+
         <button
           type="button"
           data-testid="office-connect-button"
+          hidden={autoRetryActive && autoAttempts < 3}
           className="ui-btn-primary mt-4 h-11 w-full px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
           onClick={onConnect}
           disabled={connectDisabled}

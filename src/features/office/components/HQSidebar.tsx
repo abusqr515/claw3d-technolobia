@@ -65,7 +65,7 @@ export function HQSidebar({
   const boardLikeWidth = activeTab === "kanban";
 
   return (
-    <aside className="pointer-events-none fixed inset-y-0 right-0 z-20 flex justify-end">
+    <aside className="pointer-events-none fixed inset-y-0 right-0 z-20 flex justify-end pr-1.5">
       <div className="pointer-events-auto mt-14 flex shrink-0 flex-col items-end gap-1.5">
         <button
           type="button"

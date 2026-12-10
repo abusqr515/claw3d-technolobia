@@ -14,6 +14,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { arNum } from "@/lib/office/ar-num";
 import {
   type ComponentProps,
   memo,
@@ -6008,7 +6009,7 @@ export function RetroOffice3D({
               className="inline-flex items-center gap-2 rounded-full border border-amber-900/25 bg-black/20 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-amber-100 transition-colors hover:border-amber-500/35 hover:text-white"
             >
               <Users className="h-3.5 w-3.5" />
-              <span>{agents.length}</span>
+              <span>{arNum(agents.length)}</span>
               <span className="hidden sm:inline">وكيل</span>
             </button>
           </div>
@@ -7195,15 +7196,15 @@ export function RetroOffice3D({
             {/* Ideas 6 + 8: Gateway status, agent counts, vibe score. */}
             <div className="flex items-center gap-3 bg-black/60 backdrop-blur-sm rounded-full px-3 py-1 text-[10px] font-mono">
               <span className="text-amber-500/60">
-                {agents.filter((a) => a.status === "working").length} شغال
+                {arNum(agents.filter((a) => a.status === "working").length)} شغال
               </span>
               <span className="opacity-30">·</span>
               <span className="text-amber-500/60">
-                {agents.filter((a) => a.status === "idle").length} خامل
+                {arNum(agents.filter((a) => a.status === "idle").length)} خامل
               </span>
               <span className="opacity-30">·</span>
               <span className="text-amber-500/60">
-                {agents.filter((a) => a.status === "error").length} خطأ
+                {arNum(agents.filter((a) => a.status === "error").length)} خطأ
               </span>
               {/* New Idea 6: Vibe score with animated EQ bars. */}
               {(() => {
