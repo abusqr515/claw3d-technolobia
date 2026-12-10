@@ -69,6 +69,7 @@ const createFrameRateLimiter = (
  * Format: comma-separated hostnames, e.g. "gateway.percival-labs.ai,localhost"
  */
 const UPSTREAM_PING_INTERVAL_MS = 20_000;
+const UPSTREAM_PONG_TIMEOUT_MS = 5_000;
 
 const isUpstreamAllowed = (url) => {
   const allowlist = (process.env.UPSTREAM_ALLOWLIST || "").trim();
@@ -200,6 +201,7 @@ function createGatewayProxy(options) {
     const frameRateLimiter = createFrameRateLimiter();
     let upstreamHandshakeTimeoutId = null;
     let upstreamPingIntervalId = null;
+    let awaitingUpstreamPong = false;
 
     const closeBoth = (code, reason) => {
       if (closed) return;
@@ -356,6 +358,10 @@ function createGatewayProxy(options) {
         }
       }, upstreamHandshakeTimeoutMs);
 
+      upstreamWs.on("pong", () => {
+        awaitingUpstreamPong = false;
+      });
+
       upstreamWs.on("open", () => {
         if (upstreamHandshakeTimeoutId !== null) {
           clearTimeout(upstreamHandshakeTimeoutId);
@@ -366,11 +372,30 @@ function createGatewayProxy(options) {
         // dropped upstream is invisible to the user until a request fails.
         if (upstreamPingIntervalId === null) {
           upstreamPingIntervalId = setInterval(() => {
-            if (upstreamWs && upstreamWs.readyState === WebSocket.OPEN) {
+            if (!upstreamWs || upstreamWs.readyState !== WebSocket.OPEN) return;
+            if (awaitingUpstreamPong) {
+              // No pong since the previous ping: the peer is gone even if the
+              // socket still looks open. Drop it so the browser reconnects now.
               try {
-                upstreamWs.ping();
+                upstreamWs.terminate();
               } catch {}
+              return;
             }
+            awaitingUpstreamPong = true;
+            try {
+              upstreamWs.ping();
+            } catch {}
+            setTimeout(() => {
+              if (
+                awaitingUpstreamPong &&
+                upstreamWs &&
+                upstreamWs.readyState === WebSocket.OPEN
+              ) {
+                try {
+                  upstreamWs.terminate();
+                } catch {}
+              }
+            }, UPSTREAM_PONG_TIMEOUT_MS);
           }, UPSTREAM_PING_INTERVAL_MS);
           if (typeof upstreamPingIntervalId.unref === "function") {
             upstreamPingIntervalId.unref();
