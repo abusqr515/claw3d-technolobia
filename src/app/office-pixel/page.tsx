@@ -245,23 +245,43 @@ export default function OfficePixelPage() {
     return map;
   }, [stateRows]);
 
-  const desks = useMemo(
-    () =>
-      (agents ?? []).map((agent, index) => {
+  const desks = useMemo(() => {
+    const fromState = (stateRows ?? []).map((row, index) => {
+      const code = rowCode(row, index);
+      const live = pick(row, ["current_task", "currentTask", "activity", "current_action", "task", "summary", "last_action"]);
+      return {
+        code,
+        name: arabicOnly(pick(row, ["name_ar", "name", "agent_name"])) || `موظف ${code}`,
+        role: arabicOnly(pick(row, ["role_ar", "role", "role_title"])),
+        state: pick(row, ["status", "state", "agent_state"]),
+        line: arabicOnly(live),
+        progress: pickNumber(row, ["progress", "progress_pct", "percent", "completion"]),
+      };
+    });
+    const known = new Set(fromState.map((desk) => desk.code));
+    const fromPresence = (agents ?? [])
+      .map((agent, index) => {
         const code = codeOf(agent.agentId, index);
-        const row = stateByCode.get(code);
-        const live = pick(row, ["current_task", "currentTask", "activity", "current_action", "task", "summary", "last_action"]);
         return {
           code,
-          name: (agent.name ?? "").trim() || "بدون اسم",
+          name: arabicOnly((agent.name ?? "").trim()) || `موظف ${code}`,
           role: arabicRole(agent.role ?? ""),
-          state: pick(row, ["state", "status", "agent_state"]) || (agent.state ?? ""),
-          line: arabicOnly(live),
-          progress: pickNumber(row, ["progress", "progress_pct", "percent", "completion"]),
+          state: agent.state ?? "",
+          line: "",
+          progress: null as number | null,
         };
-      }),
-    [agents, stateByCode],
-  );
+      })
+      .filter((desk) => !known.has(desk.code));
+    const weight = (state: string) => {
+      const label = stateOf(state).label;
+      if (label === "ينتظر") return 0;
+      if (label === "يعمل") return 1;
+      if (label === "مفكر") return 2;
+      if (label === "معلق") return 3;
+      return 4;
+    };
+    return [...fromState, ...fromPresence].sort((a, b) => weight(a.state) - weight(b.state) || a.code.localeCompare(b.code));
+  }, [agents, stateRows]);
 
   const approvalByCode = useMemo(() => {
     const map = new Map<string, ApprovalRow>();
@@ -273,7 +293,11 @@ export default function OfficePixelPage() {
   }, [approvals]);
 
   const openTasks = useMemo(() => {
-    const rows = taskRows ?? [];
+    const rows = (taskRows ?? []).filter((row) => {
+      const payload = row.payload;
+      if (payload && typeof payload === "object" && (payload as Record<string, unknown>).test === true) return false;
+      return true;
+    });
     return rows.filter((row) => {
       const status = String(row.status ?? row.state ?? "").toLowerCase();
       return status && !["done", "completed", "closed", "cancelled", "canceled"].includes(status);
