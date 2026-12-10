@@ -412,7 +412,7 @@ export default function OfficeControlPage() {
   const crew = useTween(roster.length);
 
   return (
-    <main dir="rtl" className="hud-root mx-auto h-[100dvh] w-full max-w-[520px] overflow-y-auto overflow-x-hidden px-3 pb-10">
+    <main dir="rtl" className="hud-root mx-auto h-[100dvh] w-full max-w-[520px] overflow-y-auto overflow-x-hidden px-3 pb-24">
       <style>{HUD_CSS}</style>
       <div className="hud-bg" aria-hidden="true" />
       <div className="hud-grid" aria-hidden="true" />
@@ -542,7 +542,7 @@ export default function OfficeControlPage() {
           <span className="text-[10px] text-[#4f7fa8]">{ar(roster.length)} وكيل</span>
         </div>
         <ul className="hud-panel divide-y divide-[#122a3d] overflow-hidden">
-          {roster.slice(0, 12).map((item) => (
+          {roster.map((item) => (
             <li key={item.code} className="flex items-start gap-2 px-2 py-[7px]">
               <span
                 className="mt-[5px] h-[7px] w-[7px] shrink-0 rounded-full"

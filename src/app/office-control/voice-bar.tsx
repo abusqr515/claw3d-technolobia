@@ -200,7 +200,8 @@ const buildSystem = (snapshot: string, memory: MemoryTurn[] = []): string =>
     "اتكلم بالعربية المصرية في جملة أو جملتين قصيرتين.",
     "أي طلب فيه قراءة أو تنفيذ لازم يتنفّذ بأداة، مش كلام. لو المالك قال وافق أو ارفض أو وزّع مهمة أو مين شغال أو إيه اللي واقف أو افتح صفحة، نادي الأداة المناسبة.",
     "أي سؤال عن حاجة مش في بيانات المكتب تحت، أو طلب تكلّف بيه وكيل أو مساعد، نادي أداة ask_engine.",
-    "بعد نتيجة الأداة قول للمالك اللي حصل فعلًا من غير ما تخترع أرقام. لو الأداة رجّعت خطأ قول إنها ما نجحتش.",
+    "بعد نتيجة الأداة رد بجواب الأداة نفسه في جملة واحدة قصيرة، من غير أي زيادة أو شرح أو حروف جر مضافة. مثال: «اتوزعت مهمة مراجعة تقرير اليوم على انستنكت.»",
+    "لو الأداة رجّعت خطأ، قول سطر الخطأ زي ما هو في جملة واحدة.",
     "ممنوع تقول إنك مش عندك معلومات أو مش قادر توصل. عندك بيانات وأدوات، استخدمها.",
     "نفّذ الأمر فورًا من غير ما تطلب موافقة على أي خطوة داخلية. الحالات الوحيدة اللي تستأذن فيها المالك: فلوس، حذف أصل شغّال في الإنتاج، أو التزام قانوني.",
     snapshot ? "بيانات المكتب دلوقتي:\n" + snapshot : "بيانات المكتب لسه ما وصلتش، استخدم الأدوات.",
@@ -264,6 +265,7 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
   const heardRef = useRef("");
   const probeRef = useRef<string[]>([]);
   const probeModeRef = useRef(false);
+  const toolAnswerRef = useRef("");
   const replyRef = useRef("");
   const snapshotRef = useRef("");
 
@@ -392,7 +394,7 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
         const rows = data.rows ?? [];
         if (rows.length === 0) return "مفيش طلبات معلّقة.";
         const first = clean(rows[0].summary) || "طلب بدون وصف";
-        return `فيه ${arNum(rows.length)} طلب معلّق. الأول: ${first}.`;
+        return `فيه ${arNum(rows.length)} طلب معلّق، أولهم ${first}.`;
       }
       if (name === "decide_first") {
         const decision = String(args.decision ?? "").includes("رفض") ? "reject" : "approve";
@@ -477,7 +479,7 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
             .replace(/[()[\]{}<>«»]/g, " ")
             .replace(/\s+/g, " ")
             .trim();
-        return `المهمة اتكتبت في القاعدة للوكيل ${tidy(shown)} وقريناها.`;
+        return `اتوزعت مهمة ${title} على ${tidy(shown)}.`;
       }
       if (name === "read_agents") {
         const res = await fetch("/api/office/state", { cache: "no-store" });
@@ -685,6 +687,7 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
           for (const call of message.toolCall.functionCalls) {
             const toolName = String(call.name ?? "");
             const result = await runTool(toolName, call.args ?? {});
+            toolAnswerRef.current = result;
             setSteps((prev) => [...prev.slice(-5), { label: TOOL_LABEL[toolName] ?? "خطوة", result, at: Date.now() }]);
             setProbeLines((prev) => [...prev, "أداة " + (TOOL_LABEL[toolName] ?? "خطوة") + ": " + result]);
             responses.push({ id: call.id, name: call.name, response: { result } });
@@ -721,7 +724,10 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
         }
         if (content.turnComplete) {
           if (heardRef.current.trim()) push("owner", heardRef.current);
-          if (replyRef.current.trim()) push("owner", replyRef.current);
+          const canonical = toolAnswerRef.current;
+          toolAnswerRef.current = "";
+          if (canonical) push("system", canonical);
+          else if (replyRef.current.trim()) push("owner", replyRef.current);
           heardRef.current = "";
           replyRef.current = "";
           setStatus("listening");
