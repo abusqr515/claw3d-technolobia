@@ -230,7 +230,7 @@ export default function OfficePreviewPage() {
   }, [snapshot.at, tick]);
 
   return (
-    <main dir="rtl" className="relative min-h-dvh overflow-x-hidden bg-[#04080d] text-[#e8f4fb]">
+    <main dir="rtl" className="relative min-h-dvh overflow-x-clip bg-[#04080d] text-[#e8f4fb]">
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0"
