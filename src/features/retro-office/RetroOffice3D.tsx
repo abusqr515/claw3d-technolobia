@@ -470,7 +470,7 @@ const DeskNamePlates = memo(function DeskNamePlates({
   );
 });
 
-const DESK_CAMERA_TARGET: [number, number, number] = toWorld(140, 710);
+const DESK_CAMERA_TARGET: [number, number, number] = toWorld(195, 655);
 
 const NOOP_FURNITURE_UID_HANDLER = () => {};
 const NOOP_FURNITURE_HANDLER = () => {};
@@ -2789,7 +2789,7 @@ export function RetroOffice3D({
     : LOCAL_CAMERA_TARGET;
   // The owner opens the office on a phone: frame the eight desks across the whole width.
   const isPhoneScreen = typeof window !== "undefined" && window.innerWidth < 768;
-  const cameraZoom = remoteOfficeEnabled ? (isPhoneScreen ? 18 : DISTRICT_CAMERA_ZOOM + 8) : 56;
+  const cameraZoom = remoteOfficeEnabled ? (isPhoneScreen ? 21 : DISTRICT_CAMERA_ZOOM + 8) : 56;
   const overviewPreset = useMemo(
     () => ({ pos: CAM_POS, target: cameraTarget, zoom: cameraZoom }),
     [CAM_POS, cameraTarget, cameraZoom]
@@ -6034,7 +6034,7 @@ export function RetroOffice3D({
 
       {/* New Idea 2: Camera preset buttons — top left. */}
       {!readOnly && !immersiveOverlayActive ? (
-        <div className="absolute left-3 top-3 z-20 flex flex-col items-start gap-3 max-md:top-[calc(env(safe-area-inset-top,0px)+0.75rem)]">
+        <div className="absolute left-3 top-3 z-20 flex flex-col items-start gap-3 max-md:left-16 max-md:top-[calc(env(safe-area-inset-top,0px)+4.5rem)]">
           <div className="flex items-center gap-1 max-md:hidden">
             {(
               [

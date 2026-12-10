@@ -4359,18 +4359,18 @@ export function OfficeScreen({
       ? remoteOfficePresenceUrl.trim().length > 0
       : remoteOfficeGatewayUrl.trim().length > 0);
   const remoteOfficeStatusText = !remoteOfficeVisible
-    ? "Remote office disabled."
+    ? "المكتب البعيد متوقف."
     : remoteOfficeError
       ? remoteOfficeError
       : !remoteOfficeLoaded
-        ? "Loading remote office."
+        ? "جاري تحميل المكتب."
         : remoteOfficeAgents.length > 0
-          ? `${remoteOfficeAgents.length} agents visible.`
+          ? `${remoteOfficeAgents.length} موظفين ظاهرين.`
           : remoteOfficeSourceKind === "openclaw_gateway"
-            ? "Connected to remote gateway. No agents visible yet."
+            ? "متصل بالبوابة. لا يوجد موظفين ظاهرين بعد."
           : remoteOfficeTokenConfigured
-            ? "Connected. No agents visible yet."
-            : "No agents visible yet.";
+            ? "متصل. لا يوجد موظفين ظاهرين بعد."
+            : "لا يوجد موظفين ظاهرين بعد.";
   const remoteMessagingAvailable =
     remoteOfficeSourceKind === "openclaw_gateway" &&
     remoteOfficeGatewayUrl.trim().length > 0;
