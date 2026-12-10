@@ -54,10 +54,17 @@ export async function GET(request: Request) {
       { headers: NO_STORE },
     );
   } catch (error) {
-    const message = error instanceof Error ? error.message : "read_failed";
-    console.warn(`[office-settings] falling back to file: ${message}`);
+    const status = typeof (error as { status?: unknown })?.status === "number" ? (error as { status: number }).status : 0;
+    const detail = typeof (error as { detail?: unknown })?.detail === "string" ? (error as { detail: string }).detail : "";
+    console.warn(`[office-settings] falling back to file: status=${status} detail=${detail}`);
     return NextResponse.json(
-      { source: "file", version: null, settings: loadStudioSettings(), warning: "read_failed" },
+      {
+        source: "file",
+        version: null,
+        settings: loadStudioSettings(),
+        warning: `read_failed:${status}`,
+        detail,
+      },
       { headers: NO_STORE },
     );
   }

@@ -30,18 +30,32 @@ export type OfficeSettingsRow = {
 
 export class OfficeDbError extends Error {
   status: number;
-  constructor(message: string, status = 0) {
+  detail: string;
+  constructor(message: string, status = 0, detail = "") {
     super(message);
     this.name = "OfficeDbError";
     this.status = status;
+    this.detail = detail;
   }
 }
+
+/** Upstream error bodies are the only way to tell a missing schema from a bad key. */
+const readFailure = async (label: string, res: Response): Promise<OfficeDbError> => {
+  let detail = "";
+  try {
+    const text = await res.text();
+    detail = text.replace(/\s+/g, " ").slice(0, 200);
+  } catch {
+    detail = "";
+  }
+  return new OfficeDbError(`${label} failed with status ${res.status}`, res.status, detail);
+};
 
 export const readOfficeSettings = async (userEmail: string): Promise<OfficeSettingsRow | null> => {
   const url = `${officeDbBaseUrl()}/rest/v1/office_settings?select=settings,version&user_email=eq.${encodeURIComponent(userEmail)}`;
   const res = await fetch(url, { headers: dbHeaders(), cache: "no-store" });
   if (!res.ok) {
-    throw new OfficeDbError(`read failed with status ${res.status}`, res.status);
+    throw await readFailure("read", res);
   }
   const rows = (await res.json()) as Array<{ settings?: unknown; version?: unknown }>;
   if (!Array.isArray(rows) || rows.length === 0) return null;
@@ -80,7 +94,7 @@ export const writeOfficeSettings = async (params: {
       const current = await readOfficeSettings(userEmail).catch(() => null);
       return { ok: false, conflict: true, currentVersion: current?.version ?? null };
     }
-    if (!res.ok) throw new OfficeDbError(`insert failed with status ${res.status}`, res.status);
+    if (!res.ok) throw await readFailure("insert", res);
     const rows = (await res.json()) as Array<{ version?: unknown }>;
     if (!Array.isArray(rows) || rows.length === 0) {
       const current = await readOfficeSettings(userEmail).catch(() => null);
@@ -96,7 +110,7 @@ export const writeOfficeSettings = async (params: {
     body: JSON.stringify({ settings, version: expectedVersion + 1, updated_at: nowIso }),
     cache: "no-store",
   });
-  if (!res.ok) throw new OfficeDbError(`update failed with status ${res.status}`, res.status);
+  if (!res.ok) throw await readFailure("update", res);
   const rows = (await res.json()) as Array<{ version?: unknown }>;
   if (!Array.isArray(rows) || rows.length === 0) {
     const current = await readOfficeSettings(userEmail).catch(() => null);
