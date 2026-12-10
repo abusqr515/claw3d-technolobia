@@ -136,11 +136,11 @@ async function main() {
     return true;
   };
 
-  const serve = (req, res) => {
+  const serve = async (req, res) => {
     if (resolvePathname(req.url) === "/healthz") {
       if (healthz(req, res)) return;
     }
-    if (accessGate.handleHttp(req, res)) return;
+    if (await accessGate.handleHttp(req, res)) return;
     handle(req, res);
   };
 

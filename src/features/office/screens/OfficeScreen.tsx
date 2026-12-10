@@ -4638,6 +4638,11 @@ export function OfficeScreen({
     setShowDelayedGatewayConnectOverlay(false);
   }, [agentsLoaded, didAttemptGatewayConnect, shouldPromptForConnect, status]);
 
+  const [connectPanelForced, setConnectPanelForced] = useState(false);
+  useEffect(() => {
+    if (status === "connected") setConnectPanelForced(false);
+  }, [status]);
+
   const showGatewayLoadingOverlay =
     !agentsLoaded &&
     (!connectPromptReady ||
@@ -4646,10 +4651,11 @@ export function OfficeScreen({
         ((!didAttemptGatewayConnect && showDelayedGatewayLoadingOverlay) ||
           (status === "connecting" && showDelayedGatewayLoadingOverlay))));
   const showGatewayConnectOverlay =
-    connectPromptReady &&
-    status === "disconnected" &&
-    !agentsLoaded &&
-    (shouldPromptForConnect || showDelayedGatewayConnectOverlay);
+    connectPanelForced ||
+    (connectPromptReady &&
+      status === "disconnected" &&
+      !agentsLoaded &&
+      (shouldPromptForConnect || showDelayedGatewayConnectOverlay));
 
   const runningCount = state.agents.filter(
     (agent) =>
@@ -4672,6 +4678,16 @@ export function OfficeScreen({
 
   return (
     <main className="relative h-full w-full overflow-hidden bg-black">
+      {status !== "connected" ? (
+        <button
+          type="button"
+          onClick={() => setConnectPanelForced(true)}
+          data-testid="office-connect-button"
+          className="absolute left-3 top-14 z-[200] rounded-md border border-amber-500/70 bg-amber-500/20 px-3 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-amber-100 shadow-lg hover:bg-amber-500/35"
+        >
+          Connect
+        </button>
+      ) : null}
       {showGatewayLoadingOverlay ? (
         <div
           className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center bg-[#120a05]/76"

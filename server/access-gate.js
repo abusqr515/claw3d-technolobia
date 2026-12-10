@@ -58,6 +58,12 @@ const createRateLimiter = (maxAttempts = 10, windowMs = 60_000) => {
     reset(ip) {
       attempts.delete(ip);
     },
+    retryAfterSeconds(ip) {
+      const entry = attempts.get(ip);
+      if (!entry) return 0;
+      const remaining = windowMs - (Date.now() - entry.start);
+      return remaining > 0 ? Math.ceil(remaining / 1000) : 0;
+    },
   };
 };
 
@@ -79,12 +85,72 @@ const resolveClientIp = (req) => {
   return req.socket?.remoteAddress || "unknown";
 };
 
+
+const readBody = (req, maxBytes) =>
+  new Promise((resolve) => {
+    let data = "";
+    let size = 0;
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        resolve(data);
+        req.destroy();
+        return;
+      }
+      data += chunk.toString("utf8");
+    });
+    req.on("end", () => resolve(data));
+    req.on("error", () => resolve(data));
+  });
+
+const renderLoginPage = (errorCode, retryAfterSeconds) => {
+  const message =
+    errorCode === "1"
+      ? "الكود غير صحيح. جرّب تاني."
+      : errorCode === "busy"
+        ? `محاولات كتير. استنى ${Math.max(1, Math.ceil(Number(retryAfterSeconds) || 60))} ثانية وجرّب تاني.`
+        : "";
+  return `<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>مقر تكنولوبيا</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: #0a0a0a; color: #f5f5f5; font-family: system-ui, "Segoe UI", Tahoma, sans-serif; padding: 24px; }
+  form { width: 100%; max-width: 380px; background: #171717; border: 1px solid #262626; border-radius: 16px; padding: 32px; }
+  h1 { margin: 0; font-size: 20px; font-weight: 600; }
+  p { margin: 8px 0 0; font-size: 14px; color: #a3a3a3; }
+  input { margin-top: 24px; width: 100%; padding: 10px 12px; font-size: 16px; letter-spacing: 0.08em;
+    background: #0a0a0a; border: 1px solid #404040; border-radius: 8px; color: #f5f5f5; outline: none; }
+  input:focus { border-color: #737373; }
+  button { margin-top: 20px; width: 100%; padding: 10px 12px; font-size: 15px; font-weight: 600;
+    background: #f5f5f5; color: #0a0a0a; border: 0; border-radius: 8px; cursor: pointer; }
+  button:hover { background: #e5e5e5; }
+  .err { margin-top: 12px; font-size: 14px; color: #f87171; }
+</style>
+</head>
+<body>
+<form method="post" action="/api/login">
+  <h1>مقر تكنولوبيا</h1>
+  <p>دخول المالك فقط. اكتب كود الدخول.</p>
+  <input name="code" type="password" inputmode="text" autocomplete="one-time-code" autofocus required aria-label="كود الدخول" placeholder="كود الدخول" />
+  ${message ? `<div class="err">${message}</div>` : ""}
+  <button type="submit">دخول</button>
+</form>
+</body>
+</html>`;
+};
+
 function createAccessGate(options) {
   const token = String(options?.token ?? "").trim();
   const cookieName = String(options?.cookieName ?? "studio_access").trim() || "studio_access";
 
   const enabled = Boolean(token);
-  const rateLimiter = createRateLimiter(10, 60_000);
+  const rateLimiter = createRateLimiter(10, 5 * 60_000);
 
   const getAuthState = (req) => {
     if (!enabled) return { authorized: true, limited: false };
@@ -130,7 +196,7 @@ function createAccessGate(options) {
     return true;
   };
 
-  const handleHttp = (req, res) => {
+  const handleHttp = async (req, res) => {
     // Fail closed: a deployment without a token must never serve anything.
     if (!enabled) return denyAll(req, res);
 
@@ -143,11 +209,70 @@ function createAccessGate(options) {
     } catch {
       entryUrl = null;
     }
-    if (
-      entryUrl &&
-      (entryUrl.pathname === "/login" || entryUrl.pathname === "/api/access")
-    ) {
-      return false;
+    // Plain HTML owner sign-in. The gate serves the page itself, so it works with
+    // zero JavaScript and no Next.js assets are exposed to unauthenticated callers.
+    if (entryUrl && entryUrl.pathname === "/login") {
+      const method = String(req.method || "GET").toUpperCase();
+      if (method === "GET" || method === "HEAD") {
+        res.statusCode = 200;
+        res.setHeader("Content-Type", "text/html; charset=utf-8");
+        res.setHeader("Cache-Control", "no-store");
+        res.end(renderLoginPage(entryUrl.searchParams.get("e")));
+        return true;
+      }
+      res.statusCode = 302;
+      res.setHeader("Location", "/login");
+      res.end();
+      return true;
+    }
+    if (entryUrl && entryUrl.pathname === "/api/login" && String(req.method || "").toUpperCase() === "POST") {
+      const ip = resolveClientIp(req);
+      const body = await readBody(req, 8192);
+      let submitted = "";
+      try {
+        submitted = String(new URLSearchParams(body).get("code") || "").trim();
+      } catch {
+        submitted = "";
+      }
+      const windowIndex = Math.floor(Date.now() / (30 * 60 * 1000));
+      const entryCodeFor = (index) =>
+        crypto.createHmac("sha256", token).update(String(index)).digest("base64url").slice(0, 12);
+      const codeOk =
+        submitted.length > 0 &&
+        (safeCompare(submitted, entryCodeFor(windowIndex)) ||
+          safeCompare(submitted, entryCodeFor(windowIndex - 1)) ||
+          safeCompare(submitted, token));
+      if (codeOk) {
+        // A correct code always wins: it clears the lock immediately.
+        rateLimiter.reset(ip);
+        const secure = req.headers?.["x-forwarded-proto"] === "https" || Boolean(req.socket?.encrypted);
+        res.statusCode = 302;
+        res.setHeader(
+          "Set-Cookie",
+          `${cookieName}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${secure ? "; Secure" : ""}`,
+        );
+        res.setHeader("Location", "/office");
+        res.setHeader("Cache-Control", "no-store");
+        res.end();
+        return true;
+      }
+      logDenied(req, rateLimiter.isLimited(ip) ? 429 : 401, "bad_login_code");
+      rateLimiter.recordFailure(ip);
+      const limitedNow = rateLimiter.isLimited(ip);
+      if (limitedNow) {
+        const retryAfter = rateLimiter.retryAfterSeconds(ip) || 60;
+        res.statusCode = 429;
+        res.setHeader("Content-Type", "text/html; charset=utf-8");
+        res.setHeader("Retry-After", String(retryAfter));
+        res.setHeader("Cache-Control", "no-store");
+        res.end(renderLoginPage("busy", retryAfter));
+        return true;
+      }
+      res.statusCode = 302;
+      res.setHeader("Location", "/login?e=1");
+      res.setHeader("Cache-Control", "no-store");
+      res.end();
+      return true;
     }
     if (entryUrl && entryUrl.pathname === "/access" && (req.method === "GET" || req.method === "HEAD")) {
       const provided = String(entryUrl.searchParams.get("token") || "").trim();
