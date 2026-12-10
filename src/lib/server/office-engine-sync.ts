@@ -67,6 +67,16 @@ export const pushOfficeSnapshot = async (): Promise<SyncResult> => {
         priority: row.priority ?? null,
         created_at: row.created_at ?? null,
       })),
+      // المبيعات: مصدرها مش موصول بالنظام لحد دلوقتي، فبنسيبها null مش صفر
+      // عشان المحرك يفرق بين «صفر» و«مش مقيس».
+      sales: {
+        contacted: null as number | null,
+        replies: null as number | null,
+        offers: null as number | null,
+        deals: null as number | null,
+        value_egp: null as number | null,
+        period: at.slice(0, 10),
+      },
       approvals: approvals.map((row) => ({
         id: row.id,
         summary: row.summary ?? "",
