@@ -4345,8 +4345,13 @@ export function OfficeScreen({
     ? (remoteChatByAgentId[focusedRemoteChatTarget.id] ?? EMPTY_REMOTE_CHAT_SESSION)
     : null;
   const allVisibleAgents = useMemo(
-    () => [...officeAgents, ...remoteOfficeAgents],
-    [officeAgents, remoteOfficeAgents],
+    // With a live presence source the office shows exactly the team it reports; the demo agents would
+    // make the counter and the scene disagree with the endpoint.
+    () =>
+      remoteOfficeEnabled && remoteOfficeAgents.length > 0
+        ? remoteOfficeAgents
+        : [...officeAgents, ...remoteOfficeAgents],
+    [officeAgents, remoteOfficeAgents, remoteOfficeEnabled],
   );
   const remoteOfficeVisible =
     remoteOfficeEnabled &&
