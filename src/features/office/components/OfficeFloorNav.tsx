@@ -23,14 +23,23 @@ type OfficeFloorNavProps = {
   activeAdapterType?: FloorProvider | null;
 };
 
+const ROSTER_STATUS_LABEL: Record<string, string> = {
+  idle: "خامل",
+  loading: "جارٍ التحميل",
+  ready: "جاهز",
+  error: "خطأ",
+  disconnected: "غير متصل",
+  connected: "متصل",
+};
+
 const PROVIDER_LABEL: Record<FloorProvider, string> = {
-  demo: "Demo",
-  openclaw: "OpenClaw",
-  hermes: "Hermes",
-  paperclip: "Paperclip",
-  custom: "Custom",
-  local: "Local",
-  claw3d: "Claw3D",
+  demo: "الافتراضي",
+  openclaw: "المتقدّم",
+  hermes: "البديل",
+  paperclip: "احتياطي",
+  custom: "مخصص",
+  local: "محلي",
+  claw3d: "توافق",
 };
 
 const renderFloorButton = (params: {
@@ -59,12 +68,12 @@ const renderFloorButton = (params: {
         floor.enabled ? "cursor-pointer" : "cursor-not-allowed opacity-45",
       ].join(" ")}
       aria-pressed={active}
-      aria-label={`Select ${floor.label}`}
+      aria-label={`اختيار ${floor.label}`}
     >
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/45">
-            {floor.zone === "outside" ? "Destination" : "Floor"}
+            {floor.zone === "outside" ? "الخارج" : "الطابق"}
           </div>
           <div className="truncate text-sm font-semibold text-white">{floor.label}</div>
         </div>
@@ -83,10 +92,10 @@ const renderFloorButton = (params: {
         <span>{floor.shortLabel}</span>
         {floor.enabled ? (
           <span>
-            roster {rosterCount} | {rosterStatus}
+            الحاضرون {rosterCount} | {ROSTER_STATUS_LABEL[rosterStatus] ?? rosterStatus}
           </span>
         ) : (
-          <span>Locked</span>
+          <span>مقفول</span>
         )}
       </div>
     </button>
@@ -149,10 +158,10 @@ export function OfficeFloorNav({
           aria-expanded={!directoryCollapsed}
           aria-controls="office-floor-directory-body"
           aria-label={
-            directoryCollapsed ? "Expand building directory" : "Collapse building directory"
+            directoryCollapsed ? "توسيع دليل المبنى" : "طي دليل المبنى"
           }
         >
-          <span>Building Directory</span>
+          <span>دليل المبنى</span>
           {directoryCollapsed ? (
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
           ) : (
@@ -166,22 +175,22 @@ export function OfficeFloorNav({
                 type="button"
                 className="rounded border border-amber-500/20 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.16em] text-amber-100/80 transition-colors hover:border-amber-400/45 hover:text-amber-50"
                 onClick={() => onSelectFloor(getAdjacentEnabledOfficeFloorId(activeFloor.id, -1))}
-                aria-label="Switch to previous enabled floor"
+                aria-label="الطابق السابق"
               >
-                Prev
+                السابق
               </button>
               <button
                 type="button"
                 className="rounded border border-amber-500/20 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.16em] text-amber-100/80 transition-colors hover:border-amber-400/45 hover:text-amber-50"
                 onClick={() => onSelectFloor(getAdjacentEnabledOfficeFloorId(activeFloor.id, 1))}
-                aria-label="Switch to next enabled floor"
+                aria-label="الطابق التالي"
               >
-                Next
+                التالي
               </button>
             </div>
             <div className="mt-3 flex flex-col gap-2">
               <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/35">
-                Building
+                المبنى
               </div>
               {buildingFloors.map((floor) =>
                 renderFloorButton({
@@ -195,7 +204,7 @@ export function OfficeFloorNav({
             {outsideFloors.length > 0 ? (
               <div className="mt-4 flex flex-col gap-2">
                 <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/35">
-                  Outside
+                  الخارج
                 </div>
                 {outsideFloors.map((floor) =>
                   renderFloorButton({
@@ -213,13 +222,13 @@ export function OfficeFloorNav({
 
       <section className="pointer-events-auto rounded-2xl border border-white/10 bg-black/68 px-3 py-2 shadow-xl backdrop-blur">
         <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/45">
-          Current Floor
+          الطابق الحالي
         </div>
         <div className="mt-1 text-sm font-semibold text-white">{activeFloor.label}</div>
         <div className="mt-1 flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-white/45">
           <span>{PROVIDER_LABEL[activeFloor.provider]}</span>
           <span>
-            roster {activeRoster?.entries.length ?? 0} | {activeRoster?.status ?? "idle"}
+            الحاضرون {activeRoster?.entries.length ?? 0} | {ROSTER_STATUS_LABEL[activeRoster?.status ?? "idle"] ?? "خامل"}
           </span>
         </div>
       </section>

@@ -36,8 +36,8 @@ export type FloorDefinition = {
 export const OFFICE_FLOORS: readonly FloorDefinition[] = [
   {
     id: "lobby",
-    label: "Lobby",
-    shortLabel: "Lobby",
+    label: "الاستقبال",
+    shortLabel: "الاستقبال",
     provider: "demo",
     kind: "lobby",
     zone: "building",
@@ -47,8 +47,8 @@ export const OFFICE_FLOORS: readonly FloorDefinition[] = [
   },
   {
     id: "openclaw-ground",
-    label: "OpenClaw Floor",
-    shortLabel: "OpenClaw",
+    label: "الطابق الرئيسي",
+    shortLabel: "الرئيسي",
     provider: "openclaw",
     kind: "runtime",
     zone: "building",
@@ -58,8 +58,8 @@ export const OFFICE_FLOORS: readonly FloorDefinition[] = [
   },
   {
     id: "hermes-first",
-    label: "Hermes Floor",
-    shortLabel: "Hermes",
+    label: "الطابق الثاني",
+    shortLabel: "الثاني",
     provider: "hermes",
     kind: "runtime",
     zone: "building",
@@ -69,8 +69,8 @@ export const OFFICE_FLOORS: readonly FloorDefinition[] = [
   },
   {
     id: "local-runtime",
-    label: "Local Runtime Floor",
-    shortLabel: "Local",
+    label: "طابق التشغيل المحلي",
+    shortLabel: "المحلي",
     provider: "local",
     kind: "runtime",
     zone: "building",
@@ -80,8 +80,8 @@ export const OFFICE_FLOORS: readonly FloorDefinition[] = [
   },
   {
     id: "claw3d-runtime",
-    label: "Claw3D Runtime Floor",
-    shortLabel: "Claw3D",
+    label: "طابق التوافق",
+    shortLabel: "التوافق",
     provider: "claw3d",
     kind: "runtime",
     zone: "building",
@@ -91,8 +91,8 @@ export const OFFICE_FLOORS: readonly FloorDefinition[] = [
   },
   {
     id: "custom-second",
-    label: "Custom Floor",
-    shortLabel: "Custom",
+    label: "طابق مخصص",
+    shortLabel: "مخصص",
     provider: "custom",
     kind: "runtime",
     zone: "building",
@@ -102,8 +102,8 @@ export const OFFICE_FLOORS: readonly FloorDefinition[] = [
   },
   {
     id: "training",
-    label: "Training Floor",
-    shortLabel: "Training",
+    label: "طابق التدريب",
+    shortLabel: "التدريب",
     provider: "demo",
     kind: "training",
     zone: "building",
@@ -113,8 +113,8 @@ export const OFFICE_FLOORS: readonly FloorDefinition[] = [
   },
   {
     id: "traders-floor",
-    label: "Trader's Floor",
-    shortLabel: "Traders",
+    label: "طابق التداول",
+    shortLabel: "التداول",
     provider: "demo",
     kind: "market",
     zone: "building",
@@ -124,8 +124,8 @@ export const OFFICE_FLOORS: readonly FloorDefinition[] = [
   },
   {
     id: "campus",
-    label: "Outside / Campus",
-    shortLabel: "Campus",
+    label: "الساحة الخارجية",
+    shortLabel: "الساحة",
     provider: "demo",
     kind: "campus",
     zone: "outside",

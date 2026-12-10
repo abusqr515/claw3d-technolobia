@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 
 import { requireStudioAuth } from "@/lib/server/studio-guard";
 import { loadStudioSettings, saveStudioSettings } from "@/lib/studio/settings-store";
-import { normalizeStudioSettings } from "@/lib/studio/settings";
+import { normalizeStudioSettings, sanitizeStudioSettings } from "@/lib/studio/settings";
 import { validateSettingsShape } from "@/lib/server/settings-validation";
 import {
   isOfficeDbConfigured,
@@ -37,7 +37,7 @@ export async function GET(request: Request) {
       ? "office_database_not_configured"
       : "owner_identity_missing";
     return NextResponse.json(
-      { source: "file", version: null, settings: loadStudioSettings(), warning: reason },
+      { source: "file", version: null, settings: sanitizeStudioSettings(loadStudioSettings()), warning: reason },
       { headers: NO_STORE },
     );
   }
@@ -46,12 +46,12 @@ export async function GET(request: Request) {
     const row = await readOfficeSettings(owner);
     if (!row) {
       return NextResponse.json(
-        { source: "database", version: 0, settings: loadStudioSettings(), saved: false },
+        { source: "database", version: 0, settings: sanitizeStudioSettings(loadStudioSettings()), saved: false },
         { headers: NO_STORE },
       );
     }
     return NextResponse.json(
-      { source: "database", version: row.version, settings: row.settings, saved: true },
+      { source: "database", version: row.version, settings: sanitizeStudioSettings(normalizeStudioSettings(row.settings)), saved: true },
       { headers: NO_STORE },
     );
   } catch (error) {
@@ -62,7 +62,7 @@ export async function GET(request: Request) {
       {
         source: "file",
         version: null,
-        settings: loadStudioSettings(),
+        settings: sanitizeStudioSettings(loadStudioSettings()),
         warning: `read_failed:${status}`,
         detail,
       },

@@ -2194,6 +2194,22 @@ function useAgentTick(
 // ============================================================
 
 const AWAY_THRESHOLD_MS = 15 * 60 * 1000;
+const ADAPTER_AR_LABEL: Record<string, string> = {
+  demo: "الافتراضي",
+  openclaw: "المتقدّم",
+  hermes: "البديل",
+  local: "المحلي",
+  claw3d: "التوافق",
+  custom: "مخصص",
+};
+
+const GATEWAY_STATUS_AR: Record<string, string> = {
+  connected: "متصل",
+  connecting: "جارٍ التوصيل",
+  disconnected: "غير متصل",
+  error: "خطأ",
+};
+
 const COMPACT_AGENT_BADGE_LIMIT = 6;
 
 const estimatePhoneSpeechDurationMs = (
@@ -2263,7 +2279,7 @@ export function RetroOffice3D({
   githubSkill = null,
   taskManagerEnabled = false,
   soundclawEnabled = false,
-  officeTitle = "Luke Headquarters",
+  officeTitle = "مقر تكنولوبيا",
   officeTitleLoaded = false,
   remoteOfficeEnabled = false,
   remoteOfficeSourceKind = "presence_endpoint",
@@ -5900,7 +5916,7 @@ export function RetroOffice3D({
               className="rounded-xl border border-cyan-500/22 bg-[#09111a]/90 px-3 py-2 text-left shadow-lg backdrop-blur-sm transition-colors hover:border-cyan-300/40 hover:bg-[#0d1b28]/95"
             >
               <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-cyan-200/80">
-                Kanban board
+                لوحة المهام
               </div>
             </button>
           ) : null}
@@ -5993,7 +6009,7 @@ export function RetroOffice3D({
             >
               <Users className="h-3.5 w-3.5" />
               <span>{agents.length}</span>
-              <span className="hidden sm:inline">agents</span>
+              <span className="hidden sm:inline">وكيل</span>
             </button>
           </div>
 
@@ -6002,7 +6018,7 @@ export function RetroOffice3D({
               <div className="mb-3 flex items-center justify-between gap-3">
                 <div>
                   <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-amber-500/70">
-                    Team roster
+                    طاقم المكتب
                   </div>
                   <div className="mt-1 text-sm font-semibold text-amber-100">
                     Compact view for larger fleets.
@@ -6012,7 +6028,7 @@ export function RetroOffice3D({
                   type="button"
                   onClick={() => setAgentRosterOpen(false)}
                   className="rounded-full border border-amber-900/25 p-2 text-amber-200 transition-colors hover:border-amber-500/35 hover:text-white"
-                  aria-label="Close roster"
+                  aria-label="إغلاق الطاقم"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -6060,9 +6076,9 @@ export function RetroOffice3D({
                             {agent.name}
                           </div>
                           <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-amber-500/70">
-                            {isError ? "error" : working ? "working" : "idle"}
-                            {isRemoteAgent ? " · remote" : ""}
-                            {runCount > 0 ? ` · ${runCount} runs` : ""}
+                            {isError ? "خطأ" : working ? "شغال" : "خامل"}
+                            {isRemoteAgent ? " · عن بُعد" : ""}
+                            {runCount > 0 ? ` · ${runCount} تشغيل` : ""}
                           </div>
                         </div>
                       </button>
@@ -6190,7 +6206,7 @@ export function RetroOffice3D({
                         : "bg-yellow-900/30 text-yellow-500 ring-1 ring-yellow-800/30"
                   }`}
                 >
-                  {isError ? "error" : working ? "working" : "idle"}
+                  {isError ? "خطأ" : working ? "شغال" : "خامل"}
                 </div>
               </div>
             </div>
@@ -6978,11 +6994,11 @@ export function RetroOffice3D({
           {onAddAgent ? (
             <button
               onClick={onAddAgent}
-              title="Add agent"
+              title="إضافة وكيل"
               className="flex h-7 items-center justify-center gap-1 rounded-md border border-cyan-500/35 bg-[#071018]/92 px-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-cyan-200 transition-all backdrop-blur-sm hover:border-cyan-400/55 hover:text-white"
             >
               <UserPlus size={12} />
-              <span>Add</span>
+              <span>إضافة</span>
             </button>
           ) : null}
           <div
@@ -6995,7 +7011,7 @@ export function RetroOffice3D({
             }`}
             title={`Runtime: ${activeAdapterType} (${gatewayStatus})`}
           >
-            {activeAdapterType} • {gatewayStatus}
+            {ADAPTER_AR_LABEL[activeAdapterType] ?? activeAdapterType} • {GATEWAY_STATUS_AR[gatewayStatus] ?? gatewayStatus}
           </div>
           {/* New Idea 7: Heatmap toggle. */}
           <button
@@ -7179,15 +7195,15 @@ export function RetroOffice3D({
             {/* Ideas 6 + 8: Gateway status, agent counts, vibe score. */}
             <div className="flex items-center gap-3 bg-black/60 backdrop-blur-sm rounded-full px-3 py-1 text-[10px] font-mono">
               <span className="text-amber-500/60">
-                {agents.filter((a) => a.status === "working").length} working
+                {agents.filter((a) => a.status === "working").length} شغال
               </span>
               <span className="opacity-30">·</span>
               <span className="text-amber-500/60">
-                {agents.filter((a) => a.status === "idle").length} idle
+                {agents.filter((a) => a.status === "idle").length} خامل
               </span>
               <span className="opacity-30">·</span>
               <span className="text-amber-500/60">
-                {agents.filter((a) => a.status === "error").length} error
+                {agents.filter((a) => a.status === "error").length} خطأ
               </span>
               {/* New Idea 6: Vibe score with animated EQ bars. */}
               {(() => {
@@ -7196,7 +7212,7 @@ export function RetroOffice3D({
                 ).length;
                 const ratio = workingCount / Math.max(agents.length, 1);
                 const label =
-                  ratio < 0.2 ? "quiet" : ratio < 0.6 ? "active" : "buzzing";
+                  ratio < 0.2 ? "هادئ" : ratio < 0.6 ? "نشِط" : "مزدحم";
                 const animDur = ratio < 0.2 ? "1.8s" : ratio < 0.6 ? "1s" : "0.5s";
                 return (
                   <>
@@ -7224,7 +7240,7 @@ export function RetroOffice3D({
                 <>
                   <span className="opacity-30">·</span>
                   <span className="text-amber-400/40">
-                    drag · scroll · space+drag · dbl-click
+                    اسحب · عجلة للتقريب · مسافة+سحب للتحريك · دبل كليك
                   </span>
                 </>
               )}
