@@ -400,6 +400,7 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
           return;
         }
         const message = payload as {
+          error?: { message?: string; status?: string };
           setupComplete?: boolean;
           toolCall?: { functionCalls?: Array<{ id?: string; name?: string; args?: Record<string, unknown> }> };
           serverContent?: {
@@ -410,6 +411,11 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
             turnComplete?: boolean;
           };
         };
+
+        if (message.error) {
+          teardown("error", `رفض الجلسة: ${message.error.status ?? ""} ${message.error.message ?? ""}`.slice(0, 160));
+          return;
+        }
 
         if (message.setupComplete) {
           setStatus("listening");
@@ -469,8 +475,10 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
       };
 
       socket.onerror = () => teardown("error", "الاتصال بجلسة الصوت اتقطع");
-      socket.onclose = () => {
-        if (socketRef.current === socket) teardown("idle");
+      socket.onclose = (event: CloseEvent) => {
+        if (socketRef.current === socket) {
+          teardown("error", `اتقفلت الجلسة برمز ${event.code}${event.reason ? ` — ${event.reason}` : ""}`);
+        }
       };
 
       if (probeRef.current.length > 0) return;
