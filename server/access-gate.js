@@ -382,6 +382,12 @@ function createAccessGate(options) {
       return true;
     }
 
+    // Service-to-service database gateway. The route itself requires the shared
+    // OFFICE_API_SECRET header, so the browser cookie gate does not apply here.
+    if (entryUrl && entryUrl.pathname === "/api/office/db") {
+      return false;
+    }
+
     // Owner sign-in by link. A bad, expired or already-used link lands on the
     // normal login page, never a raw error.
     if (entryUrl && entryUrl.pathname === "/api/owner-link") {
