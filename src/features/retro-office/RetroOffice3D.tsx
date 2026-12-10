@@ -2647,8 +2647,21 @@ export function RetroOffice3D({
     if (readOnly) return;
     if (hydratedFloorRef.current === storageNamespace) return;
     hydratedFloorRef.current = storageNamespace;
+    const withDefaultDesks = (items: typeof furniture) =>
+      items.some((item) => item.type === "desk_cubicle")
+        ? items
+        : [
+            ...items,
+            ...buildInitialFurnitureLayout(storageNamespace, layoutPreset).filter(
+              (item) => item.type === "desk_cubicle",
+            ),
+          ];
     const local = loadFurniture(storageNamespace);
-    if (local && local.length > 0) return;
+    if (local && local.length > 0) {
+      const withDesks = withDefaultDesks(local as typeof furniture);
+      if (withDesks.length !== local.length) setFurniture(withDesks);
+      return;
+    }
     let cancelled = false;
     void (async () => {
       try {
@@ -2660,7 +2673,9 @@ export function RetroOffice3D({
         const payload = (await res.json()) as { snapshot?: { furniture?: unknown } | null };
         const items = payload?.snapshot?.furniture;
         if (cancelled || !Array.isArray(items) || items.length === 0) return;
-        setFurniture(items as typeof furniture);
+        // A floor saved without desks (the lobby preset draws them procedurally)
+        // would leave every employee standing with nowhere to sit.
+        setFurniture(withDefaultDesks(items as typeof furniture));
       } catch {
         // Keep the defaults; the room still renders.
       }
@@ -2867,13 +2882,26 @@ export function RetroOffice3D({
   const deskLocations = useMemo(() => getDeskLocations(furniture), [furniture]);
   const assignedDeskIndexByAgentId = useMemo(() => {
     const next: Record<string, number> = {};
+    const taken = new Set<number>();
     deskItems.forEach((item, index) => {
       const agentId = deskAssignmentByDeskUid[item._uid];
       if (!agentId) return;
       next[agentId] = index;
+      taken.add(index);
     });
+    // Every employee gets a desk even before the owner assigns one by hand, so a
+    // room with eight desks and eight agents never shows an empty floor.
+    let cursor = 0;
+    for (const agent of agents) {
+      if (next[agent.id] !== undefined) continue;
+      while (cursor < deskItems.length && taken.has(cursor)) cursor += 1;
+      if (cursor >= deskItems.length) break;
+      next[agent.id] = cursor;
+      taken.add(cursor);
+      cursor += 1;
+    }
     return next;
-  }, [deskAssignmentByDeskUid, deskItems]);
+  }, [agents, deskAssignmentByDeskUid, deskItems]);
   const janitorCleaningStops = useMemo(
     () => getJanitorCleaningStops(furniture),
     [furniture],

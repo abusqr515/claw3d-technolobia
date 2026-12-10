@@ -594,12 +594,14 @@ const mapRemotePresenceAgentToOffice = (agent: {
   agentId: string;
   name: string;
   state: "idle" | "working" | "meeting" | "error";
+  role?: string;
 }): OfficeAgent => {
   const stableId = `remote:${agent.agentId}`;
   const isWorking = agent.state === "working" || agent.state === "meeting";
   return {
     id: stableId,
     name: agent.name || "Unknown",
+    subtitle: agent.role?.trim() ? agent.role.trim() : null,
     status: agent.state === "error" ? "error" : isWorking ? "working" : "idle",
     color: stringToColor(stableId),
     item: getDeterministicItem(stableId),

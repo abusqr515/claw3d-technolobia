@@ -9,6 +9,7 @@ export type OfficeAgentPresence = {
   agentId: string;
   name: string;
   state: OfficeAgentState;
+  role?: string;
   preferredDeskId?: string;
 };
 
@@ -73,6 +74,10 @@ export const normalizeOfficePresenceSnapshot = (
     const name = typeof entry.name === "string" && entry.name.trim().length > 0
       ? entry.name.trim()
       : agentId;
+    const role =
+      typeof entry.role === "string" && entry.role.trim().length > 0
+        ? entry.role.trim()
+        : undefined;
     const preferredDeskId =
       typeof entry.preferredDeskId === "string" && entry.preferredDeskId.trim().length > 0
         ? entry.preferredDeskId.trim()
@@ -82,6 +87,7 @@ export const normalizeOfficePresenceSnapshot = (
         agentId,
         name,
         state: normalizeOfficeAgentState(entry.state),
+        ...(role ? { role } : {}),
         ...(preferredDeskId ? { preferredDeskId } : {}),
       },
     ];
