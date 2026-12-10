@@ -414,8 +414,28 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
         );
         const title = clean(args.title);
         if (!agentName) {
-          const hit = `${title}`.match(/\b([WE][0-9]{2})\b/i);
-          if (hit) agentName = hit[1].toUpperCase();
+          const spoken = `${heardRef.current} ${title}`;
+          const hit = spoken.match(/\b([WE][0-9]{1,2})\b/i);
+          if (hit) agentName = hit[1].toUpperCase().padStart(3, "0").replace(/^([WE])0+/, "$1");
+        }
+        if (!agentName) {
+          // المالك قال اسم الوكيل بالعربي: نلاقيه في كلامه هو.
+          try {
+            const stateRes = await fetch("/api/office/state", { cache: "no-store" });
+            if (stateRes.ok) {
+              const stateData = (await stateRes.json()) as { agents?: Record<string, unknown>[] };
+              const spoken = heardRef.current;
+              for (const item of stateData.agents ?? []) {
+                const label = clean(item.name_ar ?? item.name);
+                if (label && spoken.includes(label)) {
+                  agentName = label;
+                  break;
+                }
+              }
+            }
+          } catch {
+            agentName = "";
+          }
         }
         if (!title) return "المهمة فاضية، محتاج نص المهمة.";
         if (!agentName) return "محتاج اسم الوكيل اللي هوزّع عليه المهمة.";
