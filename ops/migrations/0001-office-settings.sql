@@ -44,12 +44,17 @@ commit;
 -- 4) السياسة؟
 --    select policyname, cmd, qual from pg_policies
 --      where schemaname='office' and tablename='office_settings';            -- المتوقع owner_all / ALL / office.is_office_owner()
--- 5) اختبار كتابة وقراءة (وبعده امسح صف الاختبار):
---    insert into office.office_settings (user_email, settings)
---      values ('2ldolar777@gmail.com', '{"probe":"write-test"}'::jsonb);
---    select user_email, settings, version from office.office_settings;       -- صف واحد فيه probe
---    update office.office_settings set settings='{}'::jsonb, version=version+1, updated_at=now();
---    select user_email, settings, version from office.office_settings;       -- version زادت 1
+-- 5) اختبار كتابة/قراءة/تحديث — على إيميل وهمي جوّه transaction وrollback، ومش على إيميل المالك:
+--    begin;
+--    insert into office.office_settings (user_email, settings) values ('probe@local.invalid', '{"probe":1}'::jsonb);
+--    select user_email, settings, version from office.office_settings where user_email='probe@local.invalid';   -- صف واحد، version=1
+--    update office.office_settings set settings='{"probe":2}'::jsonb, version=version+1, updated_at=now()
+--      where user_email='probe@local.invalid';
+--    select user_email, settings, version from office.office_settings where user_email='probe@local.invalid';   -- version=2
+--    rollback;
+--    select count(*) from office.office_settings where user_email='probe@local.invalid';                        -- المتوقع 0
+--    ملاحظة: أي صف باقي بعد الاختبار = الاختبار غلط، مش الجدول. وإياك تكتب probe على إيميل المالك:
+--    التطبيق هيقراها كأنها إعداداته الحقيقية، وأول ما يظبط مكتبه الإعداد «الموجود» يبقى probe.
 -- 6) office.office_layouts ما اتغيرتش:
 --    select count(*) from office.office_layouts;                             -- المتوقع 1 زي قبل التنفيذ
 
