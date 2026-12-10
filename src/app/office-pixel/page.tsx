@@ -106,10 +106,12 @@ const pickNumber = (row: Row | undefined, keys: string[]): number | null => {
   return null;
 };
 
+/** كود واضح بس: ١–٣ أرقام. أي معرّف طويل أو مبهم يترفض بدل ما يطلع على الشاشة. */
 const rowCode = (row: Row): string => {
-  const raw = pick(row, ["agent_code", "agent_key", "agentCode", "code", "agent_id", "agentId"]);
+  const raw = pick(row, ["agent_code", "agent_key", "agentCode", "code"]);
   const digits = String(raw ?? "").replace(/[^0-9]/g, "");
-  return digits ? toArabicDigits(digits.padStart(2, "0")) : "";
+  if (!/^\d{1,3}$/.test(digits)) return "";
+  return toArabicDigits(digits.padStart(2, "0"));
 };
 
 /** بيشيل الأقواس الفاضية اللي بتفضل بعد ما نشيل كلمة أجنبية. */
@@ -258,7 +260,7 @@ export default function OfficePixelPage() {
       if (label === "معلق") return 3;
       return 4;
     };
-    return [...fromState, ...fromPresence].sort((a, b) => weight(a.state) - weight(b.state) || a.code.localeCompare(b.code));
+    return [...fromState.filter((desk) => desk.code), ...fromPresence].sort((a, b) => weight(a.state) - weight(b.state) || a.code.localeCompare(b.code));
   }, [agents, stateRows]);
 
   const openTasks = useMemo(() => {
