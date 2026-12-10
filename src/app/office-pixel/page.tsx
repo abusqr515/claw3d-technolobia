@@ -62,8 +62,11 @@ const arabicRole = (role: string): string =>
     .join(" · ");
 
 const codeOf = (raw: unknown, index = 0): string => {
-  const digits = String(raw ?? "").replace(/[^0-9]/g, "");
-  if (digits) return toArabicDigits(digits.padStart(2, "0"));
+  const text = String(raw ?? "").trim();
+  const code = codeFromRaw(text);
+  if (code) return code;
+  const digits = text.replace(/[^0-9]/g, "");
+  if (/^\d{1,3}$/.test(digits)) return toArabicDigits(digits.padStart(2, "0"));
   return toArabicDigits(index + 1);
 };
 
@@ -106,14 +109,7 @@ const pickNumber = (row: Row | undefined, keys: string[]): number | null => {
   return null;
 };
 
-/** كود واضح بس: ١–٣ أرقام. أي معرّف طويل أو مبهم يترفض بدل ما يطلع على الشاشة. */
-const rowCode = (row: Row): string => {
-  const raw = pick(row, ["agent_code", "agent_key", "agentCode", "code"]);
-  const digits = String(raw ?? "").replace(/[^0-9]/g, "");
-  if (!/^\d{1,3}$/.test(digits)) return "";
-  return toArabicDigits(digits.padStart(2, "0"));
-};
-
+/** كود واضح بس: حرف السلسلة + ١–٣ أرقام، بالعربي عشان صفر لاتيني. */
 /** بيشيل الأقواس الفاضية اللي بتفضل بعد ما نشيل كلمة أجنبية. */
 const tidy = (text: string): string =>
   text
@@ -121,6 +117,21 @@ const tidy = (text: string): string =>
     .replace(/\[\s*\]/g, " ")
     .replace(/\s{2,}/g, " ")
     .trim();
+
+const seriesLetter = (raw: string): string => {
+  const upper = raw.toUpperCase();
+  if (upper.startsWith("W")) return "و";
+  if (upper.startsWith("E")) return "هـ";
+  return "";
+};
+
+const codeFromRaw = (raw: string): string => {
+  const match = raw.match(/^([A-Za-z]{0,2})[^0-9]*(\d{1,3})$/);
+  if (!match) return "";
+  return `${seriesLetter(raw)}${toArabicDigits(match[2].padStart(2, "0"))}`;
+};
+
+const rowCode = (row: Row): string => codeFromRaw(pick(row, ["agent_code", "agent_key", "agentCode", "code"]));
 
 function Desk({
   agent,
