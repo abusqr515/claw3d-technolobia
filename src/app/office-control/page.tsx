@@ -512,6 +512,10 @@ export default function OfficeControlPage() {
                   <span className="hud-chip text-[9px]">{clean(row.action_type, "طلب")}</span>
                 </div>
                 <p className="mt-1 text-[12px] leading-5 text-[#b9d6ee]">{clean(row.summary, "طلب موافقة على خطوة")}</p>
+                {(() => {
+                  const to = String((row as { meta?: Record<string, unknown> | null }).meta?.recipient ?? "").trim();
+                  return to ? <p className="mt-1 text-[10px] text-[#7fa8d8]">إلى: {to}</p> : null;
+                })()}
                 <div className="mt-2 flex gap-2">
                   <button
                     type="button"

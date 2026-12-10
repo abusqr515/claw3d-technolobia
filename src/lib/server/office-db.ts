@@ -156,6 +156,7 @@ export type OfficeApprovalRow = {
   status: string;
   created_at: string;
   summary: string | null;
+  meta?: Record<string, unknown> | null;
 };
 
 /**
