@@ -5,7 +5,10 @@ import {
   normalizeOfficeLayoutSnapshot,
   type OfficeLayoutSnapshot,
 } from "@/lib/office/layoutSnapshot";
-import { loadOfficeLayoutSnapshot, saveOfficeLayoutSnapshot } from "@/lib/office/layoutSnapshotStore";
+import {
+  loadOfficeLayoutSnapshotForFloor,
+  saveOfficeLayoutSnapshotForFloor,
+} from "@/lib/office/layoutSnapshotStore";
 import { loadStudioSettings } from "@/lib/studio/settings-store";
 import { resolveOfficePreference } from "@/lib/studio/settings";
 
@@ -84,10 +87,9 @@ export async function GET(request: Request) {
         { headers: { "Cache-Control": "no-store" } },
       );
     }
-    const gatewayUrl = url.searchParams.get("gatewayUrl")?.trim() || "";
-    const settings = loadStudioSettings();
-    const resolvedGatewayUrl = gatewayUrl || settings.gateway?.url?.trim() || "";
-    const snapshot = loadOfficeLayoutSnapshot(resolvedGatewayUrl);
+    // One snapshot per floor: office.office_layouts is keyed by (user_email, floor_id).
+    const floorId = url.searchParams.get("floorId")?.trim() || "default";
+    const snapshot = await loadOfficeLayoutSnapshotForFloor(floorId);
     return NextResponse.json(
       { snapshot },
       { headers: { "Cache-Control": "no-store" } },
@@ -102,12 +104,13 @@ export async function PUT(request: Request) {
   const __guard = requireStudioAuth(request);
   if (__guard) return __guard;
   try {
-    const body = (await request.json()) as { snapshot?: unknown };
+    const body = (await request.json()) as { snapshot?: unknown; floorId?: unknown };
     const snapshot = normalizeOfficeLayoutSnapshot(body.snapshot, "");
     if (!snapshot) {
       return NextResponse.json({ error: "Invalid office layout snapshot." }, { status: 400 });
     }
-    saveOfficeLayoutSnapshot(snapshot);
+    const floorId = typeof body.floorId === "string" ? body.floorId.trim() || "default" : "default";
+    await saveOfficeLayoutSnapshotForFloor(floorId, snapshot);
     return NextResponse.json(
       { snapshot },
       { headers: { "Cache-Control": "no-store" } },

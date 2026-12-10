@@ -2639,6 +2639,37 @@ export function RetroOffice3D({
     setGhostPos(null);
     setWallDrawStart(null);
   }
+  // Seed the room from the saved layout on the server when this browser has
+  // nothing local. The Render disk is ephemeral, so local storage alone loses
+  // the office on every deploy and on every new device.
+  const hydratedFloorRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (readOnly) return;
+    if (hydratedFloorRef.current === storageNamespace) return;
+    hydratedFloorRef.current = storageNamespace;
+    const local = loadFurniture(storageNamespace);
+    if (local && local.length > 0) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch(
+          `/api/office/layout?floorId=${encodeURIComponent(storageNamespace)}`,
+          { cache: "no-store" },
+        );
+        if (!res.ok) return;
+        const payload = (await res.json()) as { snapshot?: { furniture?: unknown } | null };
+        const items = payload?.snapshot?.furniture;
+        if (cancelled || !Array.isArray(items) || items.length === 0) return;
+        setFurniture(items as typeof furniture);
+      } catch {
+        // Keep the defaults; the room still renders.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [readOnly, storageNamespace]);
+
   // New Idea 3: speech bubble agent IDs.
   const [speechAgentIds, setSpeechAgentIds] = useState<Set<string>>(new Set());
   const statusFeedEvents = useMemo(
@@ -2699,15 +2730,13 @@ export function RetroOffice3D({
     () => ({ pos: CAM_POS, target: cameraTarget, zoom: cameraZoom }),
     [CAM_POS, cameraTarget, cameraZoom]
   );
+  // Only a real change of scene source may rebuild the canvas. Gateway status,
+  // the agent count and camera recentering used to sit in this key, so every
+  // status flip or agent arriving tore the whole scene down and left the canvas
+  // blank for seconds. The room group swaps on its own; the canvas stays alive.
   const canvasResetKey = useMemo(
-    () =>
-      [
-        remoteOfficeEnabled ? "remote" : "local",
-        gatewayStatus ?? "unknown",
-        String(agents.length),
-        String(officeCenterSignal),
-      ].join(":"),
-    [agents.length, gatewayStatus, officeCenterSignal, remoteOfficeEnabled],
+    () => (remoteOfficeEnabled ? "remote" : "local"),
+    [remoteOfficeEnabled],
   );
   // True only while the drawing buffer actually holds a painted scene.
   // The socket can be connected while the canvas is blank, and the owner must
@@ -3226,7 +3255,8 @@ export function RetroOffice3D({
   }, [furniture, storageNamespace]);
 
   useEffect(() => {
-    if (readOnly || storageNamespace !== "default") return;
+    // Every floor keeps its own layout row now, not just the default one.
+    if (readOnly) return;
     const gatewayUrl = atmAnalytics?.gatewayUrl?.trim() ?? "";
     if (!gatewayUrl) return;
     const timeoutId = window.setTimeout(() => {
@@ -3236,6 +3266,7 @@ export function RetroOffice3D({
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
+          floorId: storageNamespace,
           snapshot: {
             gatewayUrl,
             timestamp: new Date().toISOString(),

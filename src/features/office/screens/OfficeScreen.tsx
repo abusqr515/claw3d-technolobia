@@ -4816,8 +4816,10 @@ export function OfficeScreen({
         activeAdapterType={(selectedAdapterType as FloorProvider) ?? null}
       />
       <section className="relative h-full min-h-0 min-w-0 overflow-hidden">
+        {/* No key on the floor id: remounting the whole scene on every floor
+            switch (or status change) blanked the canvas for seconds. The scene
+            reloads its own room content from storageNamespace instead. */}
         <RetroOffice3D
-          key={activeFloor.id}
           agents={allVisibleAgents}
           storageNamespace={activeFloor.id}
           layoutPreset={activeFloor.kind === "lobby" ? "lobby" : "office"}
