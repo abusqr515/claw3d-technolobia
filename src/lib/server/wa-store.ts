@@ -155,6 +155,21 @@ const BRAIN_FALLBACK: WaBrain[] = [
   { id: "advisor", code: "ADVISOR", name: "المستشار", role: "يخطط ويوسع التفكير", kind: "advisor" },
 ];
 
+/** صفر لاتيني على الشاشة: بنشيل أي كلمة أجنبية وبنحوّل الأرقام لعربية. */
+const AR_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
+const toArabicDigits = (value: string): string => value.replace(/[0-9]/g, (d) => AR_DIGITS[Number(d)]);
+
+const arabicOnly = (value: string): string => {
+  const cleaned = value
+    .replace(/[A-Za-z][A-Za-z0-9_.\-]*/g, " ")
+    .replace(/[()\[\]]/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s*([،.:؛·])\s*/g, "$1 ")
+    .replace(/^\s*[·،.:؛-]+\s*|\s*[·،.:؛-]+\s*$/g, "")
+    .trim();
+  return toArabicDigits(cleaned);
+};
+
 const ADVISOR_BRAIN: WaBrain = {
   id: "advisor",
   code: "ADVISOR",
@@ -175,11 +190,14 @@ export const readWaBrains = async (): Promise<WaBrain[]> => {
       if (!code || !name) continue;
       const haystack = `${name} ${role}`;
       if (!/منسق|مستشار|مراجع|مدرب|مساعد/.test(haystack)) continue;
+      const cleanName = arabicOnly(name);
+      const cleanRole = arabicOnly(role);
+      if (!cleanName) continue;
       brains.push({
         id: code,
         code,
-        name,
-        role,
+        name: cleanName,
+        role: cleanRole,
         kind: /مستشار/.test(haystack) ? "advisor" : "office",
       });
     }
