@@ -189,3 +189,54 @@ export const decideApproval = async (params: {
   }
   return rows[0];
 };
+
+export type OfficeBusMessage = {
+  id: number;
+  from_agent: string;
+  to_agent: string;
+  message_type: string;
+  payload: Record<string, unknown> | null;
+  status: string | null;
+  created_at: string;
+  in_reply_to: number | null;
+};
+
+/** The owner's command thread on the office message bus, oldest first. */
+export const readOwnerThread = async (limit = 50): Promise<OfficeBusMessage[]> => {
+  const url = `${officeDbBaseUrl()}/rest/v1/agent_messages?select=id,from_agent,to_agent,message_type,payload,status,created_at,in_reply_to&or=(from_agent.eq.OWNER,to_agent.eq.OWNER)&order=id.desc&limit=${limit}`;
+  const res = await fetch(url, { headers: dbHeaders(), cache: "no-store" });
+  if (!res.ok) throw await readFailure("read owner thread", res);
+  const rows = (await res.json()) as OfficeBusMessage[];
+  return Array.isArray(rows) ? rows.reverse() : [];
+};
+
+/**
+ * Writes one owner command onto the bus. This is the only write this app makes to
+ * agent_messages: a single OWNER -> agent row of type owner_command.
+ */
+export const insertOwnerCommand = async (params: {
+  toAgent: string;
+  text: string;
+}): Promise<OfficeBusMessage> => {
+  const toAgent = params.toAgent.trim();
+  const text = params.text.trim();
+  if (!/^[A-Za-z0-9_-]{1,24}$/.test(toAgent)) throw new OfficeDbError("bad agent code", 400, "invalid_agent");
+  if (!text || text.length > 2000) throw new OfficeDbError("bad command text", 400, "invalid_text");
+  const res = await fetch(`${officeDbBaseUrl()}/rest/v1/agent_messages`, {
+    method: "POST",
+    headers: dbHeaders({ Prefer: "return=representation" }),
+    body: JSON.stringify({
+      from_agent: "OWNER",
+      to_agent: toAgent,
+      message_type: "owner_command",
+      payload: { text, source: "office_chat" },
+      status: "Unread",
+    }),
+  });
+  if (!res.ok) throw await readFailure("insert owner command", res);
+  const rows = (await res.json()) as OfficeBusMessage[];
+  if (!Array.isArray(rows) || rows.length === 0) {
+    throw new OfficeDbError("owner command not stored", 502, "empty_insert");
+  }
+  return rows[0];
+};

@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 
 export type HQSidebarTab =
+  | "orders"
   | "decisions"
   | "inbox"
   | "history"
@@ -20,6 +21,7 @@ type HQSidebarProps = {
   onAddAgent?: () => void;
   onOpenCompanyBuilder?: () => void;
   needsYouPanel: ReactNode;
+  ownerCommandPanel: ReactNode;
   inboxPanel: ReactNode;
   historyPanel: ReactNode;
   kanbanPanel: ReactNode;
@@ -28,6 +30,7 @@ type HQSidebarProps = {
 };
 
 const TAB_LABELS: Record<HQSidebarTab, string> = {
+  orders: "أوامر",
   decisions: "قرارات",
   inbox: "الوارد",
   history: "السجل",
@@ -36,7 +39,7 @@ const TAB_LABELS: Record<HQSidebarTab, string> = {
   analytics: "التحليلات",
 };
 
-const PRIMARY_TABS: HQSidebarTab[] = ["decisions", "inbox", "history", "kanban", "playbooks"];
+const PRIMARY_TABS: HQSidebarTab[] = ["orders", "decisions", "inbox", "history", "kanban", "playbooks"];
 
 export function HQSidebar({
   open,
@@ -48,6 +51,7 @@ export function HQSidebar({
   onAddAgent,
   onOpenCompanyBuilder,
   needsYouPanel,
+  ownerCommandPanel,
   inboxPanel,
   historyPanel,
   kanbanPanel,
@@ -57,7 +61,9 @@ export function HQSidebar({
   const analyticsOnly = activeTab === "analytics";
   const railOnly = analyticsOnly;
   const activePanel =
-    activeTab === "decisions"
+    activeTab === "orders"
+      ? ownerCommandPanel
+      : activeTab === "decisions"
       ? needsYouPanel
       : activeTab === "inbox"
       ? inboxPanel
@@ -168,7 +174,7 @@ export function HQSidebar({
             <div
               role="tablist"
               aria-label="لوحة المقر"
-              className="grid grid-cols-5 border-b border-cyan-500/15"
+              className="grid grid-cols-6 border-b border-cyan-500/15"
             >
               {PRIMARY_TABS.map((tab) => {
                 const isActive = tab === activeTab;

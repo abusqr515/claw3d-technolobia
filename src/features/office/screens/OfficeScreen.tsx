@@ -139,6 +139,7 @@ import {
   type HQSidebarTab,
 } from "@/features/office/components/HQSidebar";
 import { NeedsYouPanel } from "@/features/office/components/NeedsYouPanel";
+import { OwnerCommandPanel } from "@/features/office/components/OwnerCommandPanel";
 import { CompanyBuilderModal } from "@/features/company-builder/components/CompanyBuilderModal";
 import {
   buildGenerateCompanyPlanPrompt,
@@ -1113,7 +1114,7 @@ export function OfficeScreen({
     return searchParams.has("code");
   });
   const [activeSidebarTab, setActiveSidebarTab] =
-    useState<HQSidebarTab>("decisions");
+    useState<HQSidebarTab>("orders");
   const pendingJukeboxCommandTimeoutsRef = useRef<
     Map<string, { requestKey: string; timeoutId: number }>
   >(new Map());
@@ -5112,6 +5113,7 @@ export function OfficeScreen({
           onAddAgent={handleOpenCreateAgentWizard}
           onOpenCompanyBuilder={handleOpenCompanyBuilder}
           needsYouPanel={<NeedsYouPanel />}
+          ownerCommandPanel={<OwnerCommandPanel />}
           inboxPanel={
             <InboxPanel
               agents={state.agents}
