@@ -5738,7 +5738,7 @@ export function OfficeScreen({
       ) : null}
 
       {debugEnabled ? (
-        <section className="fixed bottom-3 right-3 z-50 max-h-[45vh] w-[560px] overflow-auto rounded border border-slate-700 bg-black/90 p-3 font-mono text-[11px] text-slate-100">
+        <section className="office-bottom-right fixed bottom-3 right-3 z-50 max-h-[45vh] w-[560px] max-w-[calc(100vw-1.5rem)] overflow-auto rounded border border-slate-700 bg-black/90 p-3 font-mono text-[11px] text-slate-100">
           <div className="mb-2 font-semibold text-cyan-300">office debug</div>
           <div className="mb-2 text-slate-400">
             status: {status} | agents: {state.agents.length}

@@ -1353,3 +1353,18 @@ textarea:focus::-webkit-scrollbar {
     transform: translateY(-1px);
   }
 }
+
+/* Narrow screens: the bottom-right debug sheet and the bottom-left activity log
+   are 560px and 520px wide, so below ~1104px they used to sit on top of each
+   other. On narrow screens the debug sheet moves up out of the log's way. */
+@media (max-width: 1103px) {
+  .office-bottom-right {
+    left: 0.75rem;
+    right: 0.75rem;
+    top: 26vh;
+    bottom: auto;
+    width: auto;
+    max-width: none;
+    max-height: 40vh;
+  }
+}
