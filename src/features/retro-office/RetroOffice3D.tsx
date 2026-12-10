@@ -459,9 +459,9 @@ const DeskNamePlates = memo(function DeskNamePlates({
         <Html key={plate.key} position={[plate.x, 0.95, plate.z]} center zIndexRange={[5, 0]} style={{ pointerEvents: "none" }}>
           <div
             dir="rtl"
-            className="whitespace-nowrap rounded-md border border-amber-500/50 bg-[#120e08]/90 px-2 py-0.5 text-center text-[11px] font-bold leading-tight text-amber-100 shadow"
+            className="max-w-[92px] rounded-md border border-amber-500/50 bg-[#120e08]/90 px-1.5 py-0.5 text-center text-[10px] font-bold leading-tight text-amber-100 shadow md:max-w-none md:whitespace-nowrap md:px-2 md:text-[11px]"
           >
-            {plate.code ? <span className="ml-1 text-amber-400">{plate.code}</span> : null}
+            {plate.code ? <div className="text-amber-400 md:ml-1 md:inline">{plate.code}</div> : null}
             <span>{plate.name}</span>
           </div>
         </Html>
@@ -470,7 +470,7 @@ const DeskNamePlates = memo(function DeskNamePlates({
   );
 });
 
-const DESK_CAMERA_TARGET: [number, number, number] = toWorld(250, 600);
+const DESK_CAMERA_TARGET: [number, number, number] = toWorld(140, 710);
 
 const NOOP_FURNITURE_UID_HANDLER = () => {};
 const NOOP_FURNITURE_HANDLER = () => {};
@@ -6035,7 +6035,7 @@ export function RetroOffice3D({
       {/* New Idea 2: Camera preset buttons — top left. */}
       {!readOnly && !immersiveOverlayActive ? (
         <div className="absolute left-3 top-3 z-20 flex flex-col items-start gap-3 max-md:top-[calc(env(safe-area-inset-top,0px)+0.75rem)]">
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 max-md:hidden">
             {(
               [
                 {
