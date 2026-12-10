@@ -51,6 +51,46 @@ export const pushOfficeSnapshot = async (): Promise<SyncResult> => {
       const payload = (row.payload ?? {}) as Record<string, unknown>;
       return openStatuses.has(status) && payload.test !== true;
     });
+    const salesUrl = "https://sales-today.saqrmashaal515.workers.dev/sales/today";
+    let sales: {
+      contacted: number | null;
+      replies: number | null;
+      offers: number | null;
+      deals: number | null;
+      value_egp: number | null;
+      period: string;
+      source?: string;
+      reason?: string;
+    } = {
+      contacted: null,
+      replies: null,
+      offers: null,
+      deals: null,
+      value_egp: null,
+      period: at.slice(0, 10),
+      reason: "worker_not_configured",
+    };
+    try {
+      const res = await fetch(salesUrl, { cache: "no-store", signal: AbortSignal.timeout(4000) });
+      const data = (await res.json()) as Record<string, unknown>;
+      if (res.ok && data.ok === true) {
+        const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
+        sales = {
+          contacted: num(data.contacted),
+          replies: num(data.replies),
+          offers: num(data.offers),
+          deals: num(data.deals),
+          value_egp: num(data.value_egp),
+          period: at.slice(0, 10),
+          source: String(data.source ?? "technolobia-orders"),
+        };
+      } else {
+        sales.reason = `worker_error_${res.status}`;
+      }
+    } catch {
+      sales.reason = "worker_unreachable";
+    }
+
     const body = {
       source: "technolobia-office",
       at,
@@ -80,16 +120,9 @@ export const pushOfficeSnapshot = async (): Promise<SyncResult> => {
         priority: row.priority ?? null,
         created_at: row.created_at ?? null,
       })),
-      // المبيعات: مصدرها مش موصول بالنظام لحد دلوقتي، فبنسيبها null مش صفر
-      // عشان المحرك يفرق بين «صفر» و«مش مقيس».
-      sales: {
-        contacted: null as number | null,
-        replies: null as number | null,
-        offers: null as number | null,
-        deals: null as number | null,
-        value_egp: null as number | null,
-        period: at.slice(0, 10),
-      },
+      // المبيعات: بتتقري من الـWorker بتاع technolobia-orders. لو الـWorker مش رادّ
+      // بنسيبها null مش صفر، عشان يبان الفرق بين «صفر» و«مش مقيس».
+      sales,
       approvals: approvals.map((row) => ({
         id: row.id,
         summary: row.summary ?? "",
