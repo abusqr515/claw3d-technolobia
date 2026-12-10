@@ -20,3 +20,7 @@ services:
         sync: false
       - key: OFFICE_API_URL
         value: https://technolobia-office-api.2ldolar7.workers.dev/api/rpc
+      - key: GATEWAY_URL
+        sync: false
+      - key: GATEWAY_ADAPTER
+        value: demo

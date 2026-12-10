@@ -166,16 +166,34 @@ export const loadLocalGatewayDefaults = (): StudioGatewaySettings | null => {
   return null;
 };
 
+const gatewayFromEnv = (): StudioGatewaySettings | null => {
+  const url = String(process.env.GATEWAY_URL ?? "").trim();
+  const adapter = String(process.env.GATEWAY_ADAPTER ?? "").trim();
+  if (!url && !adapter) return null;
+  const adapterType = (adapter || "openclaw") as StudioGatewayAdapterType;
+  return {
+    url: url || "ws://localhost:18789",
+    token: String(process.env.GATEWAY_TOKEN ?? "").trim(),
+    adapterType,
+  };
+};
+
 export const loadStudioSettings = (): StudioSettings => {
   const settingsPath = resolveStudioSettingsPath();
   if (!fs.existsSync(settingsPath)) {
     const defaults = defaultStudioSettings();
-    const gateway = loadLocalGatewayDefaults();
+    const gateway = gatewayFromEnv() ?? loadLocalGatewayDefaults();
     return gateway ? { ...defaults, gateway } : defaults;
   }
   const raw = fs.readFileSync(settingsPath, "utf8");
   const parsed = JSON.parse(raw) as unknown;
   const settings = normalizeStudioSettings(parsed);
+  // Environment defaults apply when the state file carries no gateway of its own,
+  // so a fresh service connects without anyone signing in and configuring it by hand.
+  if (!settings.gateway) {
+    const envGateway = gatewayFromEnv();
+    if (envGateway) settings.gateway = envGateway;
+  }
   if (!settings.gateway?.token) {
     const gateway = loadLocalGatewayDefaults();
     if (gateway) {
