@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { OfficePhaserCanvas } from "@/features/office/components/OfficePhaserCanvas";
 import { useOfficeBuilderStore } from "@/features/office/state/useOfficeBuilderStore";
@@ -18,6 +18,18 @@ const nextId = (prefix: string) =>
 export function OfficeBuilderPanel({ initialMap, workspaceId, officeId }: OfficeBuilderPanelProps) {
   const store = useOfficeBuilderStore(initialMap);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  // Stable identities: the Phaser scene is created once and must not be torn
+  // down because a parent render produced a new function.
+  const handleObjectMoved = useCallback(
+    (id: string, x: number, y: number) => {
+      store.moveObject(id, x, y);
+    },
+    [store],
+  );
+  const handleSelectionChange = useCallback((ids: string[]) => {
+    store.select(ids);
+    setSelectedIds(ids);
+  }, [store]);
   const [message, setMessage] = useState<string>("");
   const [showDebug, setShowDebug] = useState(true);
   const [lightingEnabled, setLightingEnabled] = useState(true);
@@ -209,13 +221,8 @@ export function OfficeBuilderPanel({ initialMap, workspaceId, officeId }: Office
             enableAmbience: ambienceEnabled,
             enableThoughtBubbles: thoughtEnabled,
           }}
-          onObjectMoved={(id, x, y) => {
-            store.moveObject(id, x, y);
-          }}
-          onSelectionChange={(ids) => {
-            store.select(ids);
-            setSelectedIds(ids);
-          }}
+          onObjectMoved={handleObjectMoved}
+          onSelectionChange={handleSelectionChange}
         />
       </div>
     </div>
