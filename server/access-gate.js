@@ -158,6 +158,52 @@ function createAccessGate(options) {
   const enabled = Boolean(token);
   const rateLimiter = createRateLimiter(10, 5 * 60_000);
 
+  // Owner sign-in by link: /api/owner-link?t=<exp>.<sig>. The signature is an
+  // HMAC derived from the studio token, so no extra secret and nothing secret in
+  // the URL. The link expires after an hour and works once.
+  const OWNER_LINK_TTL_SECONDS = 60 * 60;
+  const ownerLinkKey = crypto.createHmac("sha256", token).update("owner-link:v1").digest();
+  const signOwnerLinkExpiry = (exp) =>
+    crypto.createHmac("sha256", ownerLinkKey).update(String(exp)).digest("base64url");
+  const mintOwnerLinkToken = (nowMs = Date.now()) => {
+    const exp = Math.floor(nowMs / 1000) + OWNER_LINK_TTL_SECONDS;
+    return `${exp}.${signOwnerLinkExpiry(exp)}`;
+  };
+  const usedOwnerLinkTokens = new Map();
+  const pruneUsedOwnerLinkTokens = (nowMs) => {
+    for (const [key, exp] of usedOwnerLinkTokens) {
+      if (exp * 1000 <= nowMs) usedOwnerLinkTokens.delete(key);
+    }
+  };
+  const verifyOwnerLinkToken = (raw, nowMs = Date.now()) => {
+    const value = String(raw || "").trim();
+    const dot = value.indexOf(".");
+    if (dot <= 0) return { ok: false, reason: "malformed" };
+    const expPart = value.slice(0, dot);
+    const sigPart = value.slice(dot + 1);
+    if (!/^[0-9]{1,12}$/.test(expPart) || !sigPart) return { ok: false, reason: "malformed" };
+    const exp = Number(expPart);
+    if (!safeCompare(sigPart, signOwnerLinkExpiry(exp))) return { ok: false, reason: "bad_signature" };
+    if (exp * 1000 <= nowMs) return { ok: false, reason: "expired" };
+    pruneUsedOwnerLinkTokens(nowMs);
+    if (usedOwnerLinkTokens.has(value)) return { ok: false, reason: "already_used" };
+    usedOwnerLinkTokens.set(value, exp);
+    return { ok: true, exp };
+  };
+  const sessionCookies = (req) => {
+    const secure = req.headers?.["x-forwarded-proto"] === "https" || Boolean(req.socket?.encrypted);
+    const cookies = [
+      `${cookieName}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${secure ? "; Secure" : ""}`,
+    ];
+    const ownerEmail = String(process.env.OFFICE_OWNER_EMAIL || "").trim();
+    if (ownerEmail) {
+      cookies.push(
+        `office_owner=${encodeURIComponent(ownerEmail)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${secure ? "; Secure" : ""}`,
+      );
+    }
+    return cookies;
+  };
+
   const getAuthState = (req) => {
     if (!enabled) return { authorized: true, limited: false };
     const ip = resolveClientIp(req);
@@ -325,6 +371,49 @@ function createAccessGate(options) {
       );
       res.setHeader("Location", next);
       res.end();
+      return true;
+    }
+
+    // Owner sign-in by link. A bad, expired or already-used link lands on the
+    // normal login page, never a raw error.
+    if (entryUrl && entryUrl.pathname === "/api/owner-link") {
+      const method = String(req.method || "GET").toUpperCase();
+      if (method === "GET" || method === "HEAD") {
+        const verdict = verifyOwnerLinkToken(entryUrl.searchParams.get("t"));
+        if (!verdict.ok) {
+          logDenied(req, 302, `owner_link_${verdict.reason}`);
+          res.statusCode = 302;
+          res.setHeader("Location", "/login");
+          res.setHeader("Cache-Control", "no-store");
+          res.end();
+          return true;
+        }
+        res.statusCode = 302;
+        res.setHeader("Set-Cookie", sessionCookies(req));
+        res.setHeader("Location", "/office");
+        res.setHeader("Cache-Control", "no-store");
+        res.end();
+        return true;
+      }
+      const auth = getAuthState(req);
+      if (!auth.authorized) {
+        res.statusCode = 401;
+        res.setHeader("Content-Type", "application/json; charset=utf-8");
+        res.end(JSON.stringify({ error: "unauthorized" }));
+        return true;
+      }
+      if (method !== "POST") {
+        res.statusCode = 405;
+        res.setHeader("Content-Type", "application/json; charset=utf-8");
+        res.end(JSON.stringify({ error: "method_not_allowed" }));
+        return true;
+      }
+      const origin = `https://${String(req.headers?.["host"] || "studio.local")}`;
+      const t = mintOwnerLinkToken();
+      res.statusCode = 200;
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      res.setHeader("Cache-Control", "no-store");
+      res.end(JSON.stringify({ url: `${origin}/api/owner-link?t=${t}`, expires_in_seconds: OWNER_LINK_TTL_SECONDS }));
       return true;
     }
 

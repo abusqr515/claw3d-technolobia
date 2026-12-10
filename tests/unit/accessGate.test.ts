@@ -150,3 +150,100 @@ describe("createAccessGate", () => {
     expect(afterReset.body).toContain("Studio access token required");
   });
 });
+
+describe("owner sign-in by link", () => {
+  const makeRes = () => {
+    let statusCode = 0;
+    const headers: Record<string, unknown> = {};
+    let body: string | null = null;
+    const res = {
+      setHeader: (name: string, value: unknown) => {
+        headers[String(name).toLowerCase()] = value;
+      },
+      end: (chunk?: string) => {
+        if (typeof chunk === "string") body = chunk;
+      },
+      get statusCode() {
+        return statusCode;
+      },
+      set statusCode(value: number) {
+        statusCode = value;
+      },
+    };
+    return {
+      res,
+      headers,
+      get statusCode() {
+        return statusCode;
+      },
+      get body() {
+        return body;
+      },
+    };
+  };
+
+  const mint = async (gate: any) => {
+    const out = makeRes();
+    await gate.handleHttp(
+      { url: "/api/owner-link", method: "POST", headers: { host: "example.test", cookie: "studio_access=abc" } },
+      out.res
+    );
+    return JSON.parse(String(out.body)).url as string;
+  };
+
+  it("mints a link only for an owner session", async () => {
+    const { createAccessGate } = await import("../../server/access-gate");
+    const gate = createAccessGate({ token: "abc" });
+    const out = makeRes();
+    const handled = await gate.handleHttp(
+      { url: "/api/owner-link", method: "POST", headers: { host: "example.test" } },
+      out.res
+    );
+    expect(handled).toBe(true);
+    expect(out.statusCode).toBe(401);
+  });
+
+  it("signs the owner in once and sends the second visit to the login page", async () => {
+    const { createAccessGate } = await import("../../server/access-gate");
+    const gate = createAccessGate({ token: "abc" });
+    const url = await mint(gate);
+    const path = url.replace("https://example.test", "");
+
+    const first = makeRes();
+    await gate.handleHttp({ url: path, method: "GET", headers: { host: "example.test" } }, first.res);
+    expect(first.statusCode).toBe(302);
+    expect(first.headers["location"]).toBe("/office");
+    const cookies = String(first.headers["set-cookie"]);
+    expect(cookies).toContain("studio_access=abc");
+
+    const second = makeRes();
+    await gate.handleHttp({ url: path, method: "GET", headers: { host: "example.test" } }, second.res);
+    expect(second.statusCode).toBe(302);
+    expect(second.headers["location"]).toBe("/login");
+  });
+
+  it("rejects a tampered or expired link with the login page", async () => {
+    const { createAccessGate } = await import("../../server/access-gate");
+    const gate = createAccessGate({ token: "abc" });
+    const url = await mint(gate);
+    const path = url.replace("https://example.test", "");
+    const tampered = path.slice(0, -1) + (path.endsWith("A") ? "B" : "A");
+
+    const bad = makeRes();
+    gate.handleHttp({ url: tampered, method: "GET", headers: { host: "example.test" } }, bad.res);
+    expect(bad.statusCode).toBe(302);
+    expect(bad.headers["location"]).toBe("/login");
+
+    const expiredExp = Math.floor(Date.now() / 1000) - 10;
+    const crypto = await import("node:crypto");
+    const key = crypto.createHmac("sha256", "abc").update("owner-link:v1").digest();
+    const sig = crypto.createHmac("sha256", key).update(String(expiredExp)).digest("base64url");
+    const old = makeRes();
+    await gate.handleHttp(
+      { url: `/api/owner-link?t=${expiredExp}.${sig}`, method: "GET", headers: { host: "example.test" } },
+      old.res
+    );
+    expect(old.statusCode).toBe(302);
+    expect(old.headers["location"]).toBe("/login");
+  });
+});
