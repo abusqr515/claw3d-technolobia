@@ -357,6 +357,8 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
       if (!res.ok) return "";
       const data = (await res.json()) as { agents?: Record<string, unknown>[] };
       const wanted = clean(name).replace(/\s+/g, "");
+      const upper = wanted.toUpperCase();
+      if (/^[WE][0-9]{2}$/.test(upper)) return upper;
       let best = "";
       for (const row of data.agents ?? []) {
         const code = String(row.agent_code ?? "").replace(/\s+/g, "").toUpperCase();
@@ -399,8 +401,13 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
         return decision === "approve" ? "اتوافق على الطلب الأول واتكتب في القاعدة." : "اترفض الطلب الأول واتكتب في القاعدة.";
       }
       if (name === "assign_task") {
-        const agentName = clean(args.agent_name);
+        const raw = args as Record<string, unknown>;
+        let agentName = clean(raw.agent_name ?? raw.agent ?? raw.name ?? raw.code ?? raw.agent_code);
         const title = clean(args.title);
+        if (!agentName) {
+          const hit = `${title}`.match(/\b([WE][0-9]{2})\b/i);
+          if (hit) agentName = hit[1].toUpperCase();
+        }
         if (!title) return "المهمة فاضية، محتاج نص المهمة.";
         if (!agentName) return "محتاج اسم الوكيل اللي هوزّع عليه المهمة.";
         const code = await resolveAgent(agentName);
