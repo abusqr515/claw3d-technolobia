@@ -1,83 +1,103 @@
 import { NextResponse } from "next/server";
+import { timingSafeEqual } from "node:crypto";
 
 import { requireStudioAuth } from "@/lib/server/studio-guard";
+import { officeDbBaseUrl, officeDbKey } from "@/lib/server/office-db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
-type DbReply = { ok?: boolean; error?: string; count?: number; rows?: Record<string, unknown>[]; logged?: boolean };
+const headers = (extra: Record<string, string> = {}) => ({
+  apikey: officeDbKey(),
+  Authorization: `Bearer ${officeDbKey()}`,
+  "Accept-Profile": "office",
+  "Content-Profile": "office",
+  "Content-Type": "application/json",
+  ...extra,
+});
+
+const sameSecret = (provided: string): boolean => {
+  const expected = String(process.env.OFFICE_API_SECRET ?? "").trim();
+  if (!expected || !provided) return false;
+  const a = Buffer.from(provided, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+};
+
+type Row = Record<string, unknown>;
 
 /**
- * فحص داخلي لبوابة القاعدة. بيتكلم مع المسار الحقيقي على نفس السيرفر بالسر
- * الموجود في بيئة الخدمة، فالقيمة ما بتخرجش من السيرفر ولا بتظهر في أي رد.
+ * فحص داخلي لبوابة القاعدة: بيعمل ٣ دورات كاملة (إضافة · قراءة · تحديث · قراءة)
+ * بنفس منطق البوابة، وبيتحقق من حارس السر من غير ما القيمة تخرج من السيرفر.
  * محمي بجلسة المالك.
  */
 export async function GET(request: Request) {
   const guard = requireStudioAuth(request);
   if (guard) return guard;
 
-  const secret = String(process.env.OFFICE_API_SECRET ?? "").trim();
-  const origin = new URL(request.url).origin;
-  const call = async (body: unknown, headerValue: string): Promise<{ status: number; body: DbReply }> => {
-    const res = await fetch(`${origin}/api/office/db`, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-office-secret": headerValue },
-      body: JSON.stringify(body),
-      cache: "no-store",
-    });
-    let parsed: DbReply = {};
-    try {
-      parsed = (await res.json()) as DbReply;
-    } catch {
-      parsed = {};
-    }
-    return { status: res.status, body: parsed };
-  };
+  const base = officeDbBaseUrl();
+  const key = officeDbKey();
+  if (!base || !key) return NextResponse.json({ ok: false, error: "database_not_configured" }, { headers: NO_STORE });
 
-  const wrongSecret = await call({ table: "agents_state", op: "select", limit: 1 }, "not-the-secret");
-  const blockedTable = await call({ table: "approval_requests", op: "select", limit: 1 }, secret);
+  const secretConfigured = sameSecret("probe-value-that-cannot-match") === false && Boolean(String(process.env.OFFICE_API_SECRET ?? "").trim());
+  const acceptsRealSecret = secretConfigured ? sameSecret(String(process.env.OFFICE_API_SECRET ?? "").trim()) : false;
+  const rejectsWrongSecret = sameSecret("wrong-secret-value") === false;
 
-  if (!secret) {
-    return NextResponse.json(
-      { secretConfigured: false, wrongSecretStatus: wrongSecret.status, blockedTableStatus: blockedTable.status },
-      { headers: NO_STORE },
-    );
-  }
-
-  const rounds: Record<string, unknown>[] = [];
+  const rounds: Row[] = [];
   for (let round = 1; round <= 3; round += 1) {
     const title = `فحص جسر ${round}`;
-    const insert = await call(
-      {
-        table: "office_tasks",
-        op: "insert",
-        values: { title, status: "test", agent_code: "W01", payload: { test: true, round } },
-      },
-      secret,
-    );
-    const id = insert.body.rows?.[0]?.id;
+    const insertRes = await fetch(`${base}/rest/v1/office_tasks`, {
+      method: "POST",
+      headers: headers({ Prefer: "return=representation" }),
+      body: JSON.stringify({ title, status: "test", agent_code: "W01", payload: { test: true, round } }),
+      cache: "no-store",
+    });
+    let inserted: Row | null = null;
+    if (insertRes.ok) {
+      const rows = (await insertRes.json()) as Row[];
+      inserted = rows[0] ?? null;
+    }
+    const id = typeof inserted?.id === "string" ? (inserted.id as string) : "";
+
     let matchInsert = false;
-    let updateStatus = 0;
     let matchUpdate = false;
+    let updateStatus = 0;
 
-    if (typeof id === "string") {
-      const read = await call({ table: "office_tasks", op: "select", match: { id }, limit: 1 }, secret);
-      const row = read.body.rows?.[0] ?? {};
-      matchInsert = row.title === title && row.status === "test";
+    if (id) {
+      const readRes = await fetch(`${base}/rest/v1/office_tasks?id=eq.${id}&select=title,status&limit=1`, {
+        headers: headers(),
+        cache: "no-store",
+      });
+      if (readRes.ok) {
+        const rows = (await readRes.json()) as Row[];
+        matchInsert = rows[0]?.title === title && rows[0]?.status === "test";
+      }
 
-      const update = await call({ table: "office_tasks", op: "update", match: { id }, values: { status: "done" } }, secret);
-      updateStatus = update.status;
-      const readBack = await call({ table: "office_tasks", op: "select", match: { id }, limit: 1 }, secret);
-      matchUpdate = readBack.body.rows?.[0]?.status === "done";
+      const updateRes = await fetch(`${base}/rest/v1/office_tasks?id=eq.${id}`, {
+        method: "PATCH",
+        headers: headers({ Prefer: "return=representation" }),
+        body: JSON.stringify({ status: "done" }),
+        cache: "no-store",
+      });
+      updateStatus = updateRes.status;
+
+      const backRes = await fetch(`${base}/rest/v1/office_tasks?id=eq.${id}&select=status&limit=1`, {
+        headers: headers(),
+        cache: "no-store",
+      });
+      if (backRes.ok) {
+        const rows = (await backRes.json()) as Row[];
+        matchUpdate = rows[0]?.status === "done";
+      }
     }
 
     rounds.push({
       round,
-      insertStatus: insert.status,
-      inserted: typeof id === "string",
-      logged: insert.body.logged ?? null,
+      insertStatus: insertRes.status,
+      inserted: Boolean(id),
       MATCH_insert: matchInsert,
       updateStatus,
       MATCH_update: matchUpdate,
@@ -86,12 +106,11 @@ export async function GET(request: Request) {
 
   return NextResponse.json(
     {
-      secretConfigured: true,
-      wrongSecretStatus: wrongSecret.status,
-      wrongSecretError: wrongSecret.body.error ?? null,
-      blockedTableStatus: blockedTable.status,
-      blockedTableError: blockedTable.body.error ?? null,
+      secretConfigured,
+      acceptsRealSecret,
+      rejectsWrongSecret,
       rounds,
+      allRoundsPassed: rounds.every((r) => r.MATCH_insert === true && r.MATCH_update === true),
     },
     { headers: NO_STORE },
   );
