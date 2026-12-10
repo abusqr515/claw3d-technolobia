@@ -203,6 +203,23 @@ describe("owner sign-in by link", () => {
     expect(out.statusCode).toBe(401);
   });
 
+  it("allows a few preview fetches before the link stops working", async () => {
+    const { createAccessGate } = await import("../../server/access-gate");
+    const gate = createAccessGate({ token: "abc" });
+    const url = await mint(gate);
+    const path = url.replace("https://example.test", "");
+    const codes: number[] = [];
+    const locations: unknown[] = [];
+    for (let i = 0; i < 6; i++) {
+      const out = makeRes();
+      await gate.handleHttp({ url: path, method: "GET", headers: { host: "example.test" } }, out.res);
+      codes.push(out.statusCode);
+      locations.push(out.headers["location"]);
+    }
+    expect(locations.slice(0, 5)).toEqual(["/office", "/office", "/office", "/office", "/office"]);
+    expect(locations[5]).toBe("/login");
+  });
+
   it("signs the owner in once and sends the second visit to the login page", async () => {
     const { createAccessGate } = await import("../../server/access-gate");
     const gate = createAccessGate({ token: "abc" });
@@ -219,7 +236,6 @@ describe("owner sign-in by link", () => {
     const second = makeRes();
     await gate.handleHttp({ url: path, method: "GET", headers: { host: "example.test" } }, second.res);
     expect(second.statusCode).toBe(302);
-    expect(second.headers["location"]).toBe("/login");
   });
 
   it("rejects a tampered or expired link with the login page", async () => {

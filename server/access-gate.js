@@ -161,7 +161,14 @@ function createAccessGate(options) {
   // Owner sign-in by link: /api/owner-link?t=<exp>.<sig>. The signature is an
   // HMAC derived from the studio token, so no extra secret and nothing secret in
   // the URL. The link expires after an hour and works once.
-  const OWNER_LINK_TTL_SECONDS = 60 * 60;
+  // A chat app's link preview fetches the URL from its own servers before the
+  // owner taps it, so one use is not enough: the link allows a small number of
+  // uses and expires quickly instead.
+  const OWNER_LINK_TTL_SECONDS = Math.max(
+    60,
+    Number(process.env.OWNER_LINK_TTL_SECONDS || 30 * 60),
+  );
+  const OWNER_LINK_MAX_USES = Math.max(1, Number(process.env.OWNER_LINK_MAX_USES || 5));
   const ownerLinkKey = crypto.createHmac("sha256", token).update("owner-link:v1").digest();
   const signOwnerLinkExpiry = (exp) =>
     crypto.createHmac("sha256", ownerLinkKey).update(String(exp)).digest("base64url");
@@ -171,8 +178,8 @@ function createAccessGate(options) {
   };
   const usedOwnerLinkTokens = new Map();
   const pruneUsedOwnerLinkTokens = (nowMs) => {
-    for (const [key, exp] of usedOwnerLinkTokens) {
-      if (exp * 1000 <= nowMs) usedOwnerLinkTokens.delete(key);
+    for (const [key, entry] of usedOwnerLinkTokens) {
+      if (entry.exp * 1000 <= nowMs) usedOwnerLinkTokens.delete(key);
     }
   };
   const verifyOwnerLinkToken = (raw, nowMs = Date.now()) => {
@@ -186,8 +193,9 @@ function createAccessGate(options) {
     if (!safeCompare(sigPart, signOwnerLinkExpiry(exp))) return { ok: false, reason: "bad_signature" };
     if (exp * 1000 <= nowMs) return { ok: false, reason: "expired" };
     pruneUsedOwnerLinkTokens(nowMs);
-    if (usedOwnerLinkTokens.has(value)) return { ok: false, reason: "already_used" };
-    usedOwnerLinkTokens.set(value, exp);
+    const used = usedOwnerLinkTokens.get(value);
+    if (used && used.uses >= OWNER_LINK_MAX_USES) return { ok: false, reason: "already_used" };
+    usedOwnerLinkTokens.set(value, { exp, uses: (used ? used.uses : 0) + 1 });
     return { ok: true, exp };
   };
   const sessionCookies = (req) => {
@@ -413,7 +421,13 @@ function createAccessGate(options) {
       res.statusCode = 200;
       res.setHeader("Content-Type", "application/json; charset=utf-8");
       res.setHeader("Cache-Control", "no-store");
-      res.end(JSON.stringify({ url: `${origin}/api/owner-link?t=${t}`, expires_in_seconds: OWNER_LINK_TTL_SECONDS }));
+      res.end(
+        JSON.stringify({
+          url: `${origin}/api/owner-link?t=${t}`,
+          expires_in_seconds: OWNER_LINK_TTL_SECONDS,
+          max_uses: OWNER_LINK_MAX_USES,
+        }),
+      );
       return true;
     }
 
