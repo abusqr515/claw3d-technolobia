@@ -147,3 +147,45 @@ export const logOfficeWrite = async (params: {
     return false;
   }
 };
+
+export type OfficeApprovalRow = {
+  id: string;
+  task_id: string | null;
+  agent_code: string | null;
+  action_type: string | null;
+  status: string;
+  created_at: string;
+  summary: string | null;
+};
+
+/** Pending owner decisions, read straight from the office view that already filters test rows out. */
+export const readPendingApprovals = async (limit = 100): Promise<OfficeApprovalRow[]> => {
+  const url = `${officeDbBaseUrl()}/rest/v1/v_needs_you?select=id,task_id,agent_code,action_type,status,created_at,summary&order=created_at.desc&limit=${limit}`;
+  const res = await fetch(url, { headers: dbHeaders(), cache: "no-store" });
+  if (!res.ok) throw await readFailure("read pending approvals", res);
+  const rows = (await res.json()) as OfficeApprovalRow[];
+  return Array.isArray(rows) ? rows : [];
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Records the owner's decision on one pending request. Only a Pending row can be decided. */
+export const decideApproval = async (params: {
+  id: string;
+  decision: "approve" | "reject";
+}): Promise<{ id: string; status: string }> => {
+  if (!UUID.test(params.id)) throw new OfficeDbError("bad approval id", 400, "invalid_id");
+  const status = params.decision === "approve" ? "Approved" : "Rejected";
+  const url = `${officeDbBaseUrl()}/rest/v1/approval_requests?id=eq.${params.id}&status=eq.Pending&select=id,status`;
+  const res = await fetch(url, {
+    method: "PATCH",
+    headers: dbHeaders({ Prefer: "return=representation" }),
+    body: JSON.stringify({ status, decided_at: new Date().toISOString() }),
+  });
+  if (!res.ok) throw await readFailure("decide approval", res);
+  const rows = (await res.json()) as { id: string; status: string }[];
+  if (!Array.isArray(rows) || rows.length === 0) {
+    throw new OfficeDbError("approval already decided or missing", 409, "not_pending");
+  }
+  return rows[0];
+};
