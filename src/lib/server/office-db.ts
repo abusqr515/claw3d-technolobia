@@ -164,11 +164,12 @@ export type OfficeApprovalRow = {
  * status Pending and meta.is_test not true.
  */
 export const readPendingApprovals = async (limit = 100): Promise<OfficeApprovalRow[]> => {
-  const url = `${officeDbBaseUrl()}/rest/v1/approval_requests?select=id,task_id,agent_code,action_type,status,created_at,summary&status=eq.Pending&or=(meta.is.null,meta->>is_test.neq.true)&order=created_at.desc&limit=${limit}`;
+  const url = `${officeDbBaseUrl()}/rest/v1/approval_requests?select=id,task_id,agent_code,action_type,status,created_at,summary,meta&status=eq.Pending&order=created_at.desc&limit=${limit}`;
   const res = await fetch(url, { headers: dbHeaders(), cache: "no-store" });
   if (!res.ok) throw await readFailure("read pending approvals", res);
-  const rows = (await res.json()) as OfficeApprovalRow[];
-  return Array.isArray(rows) ? rows : [];
+  const rows = (await res.json()) as (OfficeApprovalRow & { meta?: Record<string, unknown> | null })[];
+  if (!Array.isArray(rows)) return [];
+  return rows.filter((row) => (row.meta ?? {}).is_test !== true);
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
