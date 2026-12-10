@@ -4649,22 +4649,55 @@ export function OfficeScreen({
   const reconnectAttemptRef = useRef(0);
   const connectRef = useRef(connect);
   connectRef.current = connect;
+  // The connect that worked is the reference: a retry replays its exact
+  // settings (url, adapter, token) instead of whatever state drifted since.
+  const lastGoodConnectRef = useRef<{
+    url: string;
+    adapter: typeof selectedAdapterType;
+    token: string;
+  } | null>(null);
   useEffect(() => {
     if (status === "connected") {
       setHasConnectedOnce(true);
       reconnectAttemptRef.current = 0;
+      if (gatewayUrl.trim()) {
+        lastGoodConnectRef.current = {
+          url: gatewayUrl,
+          adapter: selectedAdapterType,
+          token,
+        };
+      }
     }
-  }, [status]);
+  }, [status, gatewayUrl, selectedAdapterType, token]);
   useEffect(() => {
     if (!hasConnectedOnce || status !== "disconnected") return;
     if (!gatewayUrl.trim()) return;
     const delay = Math.min(30000, 1000 * 2 ** reconnectAttemptRef.current);
     const id = window.setTimeout(() => {
       reconnectAttemptRef.current += 1;
-      void connectRef.current();
+      const good = lastGoodConnectRef.current;
+      if (!good) {
+        void connectRef.current();
+        return;
+      }
+      if (gatewayUrl !== good.url) setGatewayUrl(good.url);
+      if (selectedAdapterType !== good.adapter) setSelectedAdapterType(good.adapter);
+      if (token !== good.token) setToken(good.token);
+      window.setTimeout(() => {
+        void connectRef.current();
+      }, 200);
     }, delay);
     return () => window.clearTimeout(id);
-  }, [hasConnectedOnce, status, gatewayUrl]);
+  }, [
+    hasConnectedOnce,
+    status,
+    gatewayUrl,
+    selectedAdapterType,
+    token,
+    setGatewayUrl,
+    setSelectedAdapterType,
+    setToken,
+  ]);
 
   const showGatewayLoadingOverlay =
     !agentsLoaded &&
