@@ -470,7 +470,7 @@ const DeskNamePlates = memo(function DeskNamePlates({
   );
 });
 
-const DESK_CAMERA_TARGET: [number, number, number] = toWorld(430, 400);
+const DESK_CAMERA_TARGET: [number, number, number] = toWorld(470, 380);
 
 const NOOP_FURNITURE_UID_HANDLER = () => {};
 const NOOP_FURNITURE_HANDLER = () => {};
@@ -2789,7 +2789,7 @@ export function RetroOffice3D({
     : LOCAL_CAMERA_TARGET;
   // The owner opens the office on a phone: frame the eight desks across the whole width.
   const isPhoneScreen = typeof window !== "undefined" && window.innerWidth < 768;
-  const cameraZoom = remoteOfficeEnabled ? (isPhoneScreen ? 24 : DISTRICT_CAMERA_ZOOM + 8) : 56;
+  const cameraZoom = remoteOfficeEnabled ? (isPhoneScreen ? 18 : DISTRICT_CAMERA_ZOOM + 8) : 56;
   const overviewPreset = useMemo(
     () => ({ pos: CAM_POS, target: cameraTarget, zoom: cameraZoom }),
     [CAM_POS, cameraTarget, cameraZoom]
