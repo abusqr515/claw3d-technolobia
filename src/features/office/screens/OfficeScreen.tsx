@@ -5229,7 +5229,7 @@ export function OfficeScreen({
 
       {showOpenClawConsole ? (
         <section
-          className={`pointer-events-auto fixed z-30 flex w-auto max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded border border-cyan-500/25 bg-black/78 shadow-2xl backdrop-blur max-xl:inset-x-3 xl:bottom-3 xl:left-3 xl:w-[520px] ${
+          className={`pointer-events-auto fixed z-30 hidden w-auto max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded border border-cyan-500/25 bg-black/78 shadow-2xl backdrop-blur max-xl:inset-x-3 md:flex xl:bottom-3 xl:left-3 xl:w-[520px] ${
             debugEnabled ? "max-xl:bottom-[calc(30vh+1.5rem)]" : "max-xl:bottom-3"
           }`}
         >
