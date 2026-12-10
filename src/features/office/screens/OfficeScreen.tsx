@@ -4678,7 +4678,7 @@ export function OfficeScreen({
 
   return (
     <main className="relative h-full w-full overflow-hidden bg-black">
-      {status !== "connected" ? (
+      {status !== "connected" && !showGatewayConnectOverlay ? (
         <button
           type="button"
           onClick={() => setConnectPanelForced(true)}
@@ -4705,7 +4705,7 @@ export function OfficeScreen({
         </div>
       ) : null}
       {showGatewayConnectOverlay ? (
-        <div className="pointer-events-auto absolute inset-0 z-50 flex items-start justify-center bg-[#120a05]/76 px-4 py-10">
+        <div className="pointer-events-auto absolute inset-0 z-[250] flex items-start justify-center overflow-y-auto bg-[#120a05]/88 px-3 py-4 sm:px-4 sm:py-10">
           <div className="w-full max-w-[860px] rounded-2xl border border-amber-900/55 bg-[#120a05]/98 p-3 shadow-2xl">
             <GatewayConnectScreen
               gatewayUrl={gatewayUrl}
