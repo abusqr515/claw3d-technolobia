@@ -5855,7 +5855,7 @@ export function RetroOffice3D({
 
       {/* New Idea 2: Camera preset buttons — top left. */}
       {!readOnly && !immersiveOverlayActive ? (
-        <div className="absolute top-3 left-3 z-20 flex flex-col items-start gap-2">
+        <div className="absolute top-3 left-3 z-20 flex flex-col items-start gap-3">
           <div className="flex items-center gap-1">
             {(
               [
@@ -5914,7 +5914,7 @@ export function RetroOffice3D({
             <button
               type="button"
               onClick={() => openKanbanBoard(kanbanBoardItem)}
-              className="rounded-xl border border-cyan-500/22 bg-[#09111a]/90 px-3 py-2 text-left shadow-lg backdrop-blur-sm transition-colors hover:border-cyan-300/40 hover:bg-[#0d1b28]/95"
+              className="mt-1 rounded-xl border border-cyan-500/22 bg-[#09111a]/90 px-3 py-2 text-right shadow-lg backdrop-blur-sm transition-colors hover:border-cyan-300/40 hover:bg-[#0d1b28]/95"
             >
               <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-cyan-200/80">
                 لوحة المهام
@@ -5929,7 +5929,12 @@ export function RetroOffice3D({
         <div className="absolute top-3 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 pointer-events-none select-none z-10">
           <div className="flex items-center gap-3">
             <div className="h-px w-12 bg-gradient-to-r from-transparent to-amber-500/40" />
-            <span className="text-sm tracking-[0.3em] text-amber-300/80 font-bold uppercase">
+            {/* Arabic must never carry uppercase or wide letter-spacing: both break
+                the joined letters and make «مقر» read as «منقر». */}
+            <span
+              className="text-base font-semibold tracking-normal text-amber-300/90"
+              dir="rtl"
+            >
               {officeTitle}
             </span>
             <div className="h-px w-12 bg-gradient-to-l from-transparent to-amber-500/40" />
