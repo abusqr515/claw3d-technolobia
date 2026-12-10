@@ -16,6 +16,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const VOICE_GATEWAY = "https://technolobia-voice.2ldolar7.workers.dev";
+const ENGINE = "https://technolobia-engine.2ldolar7.workers.dev";
 const INPUT_RATE = 16000;
 const OUTPUT_RATE = 24000;
 
@@ -131,6 +132,16 @@ const TOOLS = [
     description: "يقرأ مين شغال دلوقتي وحالته ومهمته من قاعدة المكتب.",
   },
   {
+    name: "ask_engine",
+    description:
+      "تسأل وكيل المكتب الذكي (المحرك) عن أي حاجة مش موجودة في بيانات المكتب، أو تكلّفه بمهمة. بيرجع بإجابة أو نتيجة تنفيذ حقيقية.",
+    parameters: {
+      type: "OBJECT",
+      properties: { question: { type: "STRING", description: "السؤال أو المهمة بالعربي" } },
+      required: ["question"],
+    },
+  },
+  {
     name: "open_page",
     description: "يفتح صفحة داخل المكتب: المستشار أو واتساب المكتب.",
     parameters: {
@@ -141,12 +152,42 @@ const TOOLS = [
   },
 ];
 
-const SYSTEM = [
-  "أنت مركز تحكم شركة تكنولوبيا. المالك بيكلمك بصوته وأنت بتنفّذ.",
-  "اتكلم بالعربية المصرية في جملة أو جملتين قصيرتين.",
-  "أي طلب فيه قراءة أو تنفيذ لازم يتنفّذ بأداة، مش كلام. لو المالك قال وافق أو ارفض أو وزّع مهمة أو مين شغال أو إيه اللي واقف أو افتح صفحة، نادي الأداة المناسبة.",
-  "بعد نتيجة الأداة قول للمالك اللي حصل فعلًا من غير ما تخترع أرقام. لو الأداة رجّعت خطأ قول إنها ما نجحتش.",
-].join("\n");
+const buildSystem = (snapshot: string): string =>
+  [
+    "أنت وكيل مركز تحكم شركة تكنولوبيا، مربوط بقاعدة المكتب الحقيقية. المالك بيكلمك بصوته وأنت بتنفّذ.",
+    "اتكلم بالعربية المصرية في جملة أو جملتين قصيرتين.",
+    "أي طلب فيه قراءة أو تنفيذ لازم يتنفّذ بأداة، مش كلام. لو المالك قال وافق أو ارفض أو وزّع مهمة أو مين شغال أو إيه اللي واقف أو افتح صفحة، نادي الأداة المناسبة.",
+    "أي سؤال عن حاجة مش في بيانات المكتب تحت، أو طلب تكلّف بيه وكيل أو مساعد، نادي أداة ask_engine.",
+    "بعد نتيجة الأداة قول للمالك اللي حصل فعلًا من غير ما تخترع أرقام. لو الأداة رجّعت خطأ قول إنها ما نجحتش.",
+    "ممنوع تقول إنك مش عندك معلومات أو مش قادر توصل. عندك بيانات وأدوات، استخدمها.",
+    snapshot ? "بيانات المكتب دلوقتي:\n" + snapshot : "بيانات المكتب لسه ما وصلتش، استخدم الأدوات.",
+  ].join("\n");
+
+const buildSnapshot = (state: unknown, needs: unknown): string => {
+  const agents = ((state as { agents?: Record<string, unknown>[] }).agents ?? []) as Record<string, unknown>[];
+  const tasks = ((state as { tasks?: Record<string, unknown>[] }).tasks ?? []) as Record<string, unknown>[];
+  const rows = ((needs as { rows?: Record<string, unknown>[] }).rows ?? []) as Record<string, unknown>[];
+  const openTasks = tasks.filter((row) => !["Done", "Failed", "Canceled"].includes(String(row.status ?? "")));
+  const running = agents.filter((row) => /running|active|شغال/i.test(String(row.status ?? "")));
+  const parts: string[] = [];
+  parts.push(`الوكلاء: ${arNum(agents.length)} · المهام المفتوحة: ${arNum(openTasks.length)} · طلبات موافقة معلّقة: ${arNum(rows.length)}`);
+  const runningList = running
+    .slice(0, 8)
+    .map((row) => `${clean(row.name_ar ?? row.name)}${clean(row.current_task) ? " — " + clean(row.current_task) : ""}`)
+    .filter((item) => item.trim().length > 0);
+  if (runningList.length) parts.push("شغالين دلوقتي: " + runningList.join("، "));
+  const agentNames = agents
+    .map((row) => clean(row.name_ar ?? row.name))
+    .filter((item) => item.length > 0)
+    .slice(0, 12);
+  if (agentNames.length) parts.push("من الوكلاء: " + agentNames.join("، "));
+  const pending = rows
+    .slice(0, 4)
+    .map((row) => clean(row.summary) || "طلب بدون وصف")
+    .filter((item) => item.length > 0);
+  if (pending.length) parts.push("المعلّق: " + pending.join(" | "));
+  return parts.join("\n");
+};
 
 export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page: "advisor" | "whatsapp") => void }) {
   const [status, setStatus] = useState<Status>("idle");
@@ -164,6 +205,7 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
   const heardRef = useRef("");
   const probeRef = useRef<string[]>([]);
   const replyRef = useRef("");
+  const snapshotRef = useRef("");
 
   const push = useCallback((who: Line["who"], text: string) => {
     const value = clean(text);
@@ -332,6 +374,27 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
         const list = names.slice(0, 4).join("، ");
         return `${arNum(running)} شغال دلوقتي${list ? `: ${list}` : ""}، و${arNum(waiting)} مستني موافقة.`;
       }
+      if (name === "ask_engine") {
+        const question = clean(args.question);
+        if (!question) return "مفيش سؤال أوصل للمحرك.";
+        try {
+          const res = await fetch(`${ENGINE}/v1/run`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              input: snapshotRef.current ? `${snapshotRef.current}\n\nسؤال المالك: ${question}` : question,
+              sid: "office-control-voice",
+            }),
+          });
+          if (!res.ok) return "المحرك ما ردّش.";
+          const data = (await res.json()) as { text?: string; toolCalls?: number };
+          const text = clean(data.text);
+          if (!text) return "المحرك ردّ من غير كلام.";
+          return text.slice(0, 600);
+        } catch {
+          return "المحرك ماوصلناش.";
+        }
+      }
       if (name === "open_page") {
         const page = String(args.page ?? "");
         if (page.includes("واتساب")) {
@@ -357,7 +420,19 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
         : [];
     heardRef.current = "";
     replyRef.current = "";
+    snapshotRef.current = "";
     try {
+      try {
+        const [stateRes, needsRes] = await Promise.all([
+          fetch("/api/office/state", { cache: "no-store" }),
+          fetch("/api/office/needs-you", { cache: "no-store" }),
+        ]);
+        const state = stateRes.ok ? await stateRes.json() : {};
+        const needs = needsRes.ok ? await needsRes.json() : {};
+        snapshotRef.current = buildSnapshot(state, needs);
+      } catch {
+        snapshotRef.current = "";
+      }
       const sessionRes = await fetch(`${VOICE_GATEWAY}/session`, {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -382,7 +457,7 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
                 responseModalities: ["AUDIO"],
                 speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: session.voice || "Aoede" } } },
               },
-              systemInstruction: { parts: [{ text: SYSTEM }] },
+              systemInstruction: { parts: [{ text: buildSystem(snapshotRef.current) }] },
               tools: [{ functionDeclarations: TOOLS }],
               inputAudioTranscription: {},
               outputAudioTranscription: {},
