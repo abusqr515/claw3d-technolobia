@@ -334,7 +334,15 @@ export default function OfficePixelPage() {
               {stateAvailable ? ` · ${toArabicDigits(openTasks)} مهمة مفتوحة` : " · المهام غير موصولة"}
             </p>
           </div>
-          <span className="rounded-full border border-[#24586a] bg-[#07231f] px-3 py-1 text-[11px] text-[#5eead4]">معاينة</span>
+          <div className="flex shrink-0 items-center gap-2">
+            <a
+              href="/office-wa"
+              className="rounded-full border border-[#1f6b62] bg-[#07231f] px-3 py-1 text-[11px] text-[#5eead4]"
+            >
+              واتساب المكتب
+            </a>
+            <span className="rounded-full border border-[#24586a] bg-[#07231f] px-3 py-1 text-[11px] text-[#5eead4]">معاينة</span>
+          </div>
         </header>
 
         <section className="mb-3 rounded-2xl border border-[#7a5a1f] bg-[#141004] p-2.5 md:p-3">
