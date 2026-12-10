@@ -14,8 +14,8 @@ const agents = new Map([
     "demo-orchestrator",
     {
       id: "demo-orchestrator",
-      name: "Avery",
-      role: "Orchestrator",
+      name: "ليلى",
+      role: "النمو",
       workspace: "/demo/orchestrator",
     },
   ],
@@ -23,8 +23,8 @@ const agents = new Map([
     "demo-researcher",
     {
       id: "demo-researcher",
-      name: "Mika",
-      role: "Research",
+      name: "سيف",
+      role: "البحث",
       workspace: "/demo/research",
     },
   ],
@@ -32,8 +32,8 @@ const agents = new Map([
     "demo-builder",
     {
       id: "demo-builder",
-      name: "Rune",
-      role: "Builder",
+      name: "نور",
+      role: "البناء",
       workspace: "/demo/builder",
     },
   ],

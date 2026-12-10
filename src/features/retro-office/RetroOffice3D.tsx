@@ -246,24 +246,24 @@ type DragState =
   | { kind: "placing"; itemType: string };
 
 const SMS_CONTACT_SEED_NAMES = [
-  "Avery",
-  "Maya",
-  "Theo",
-  "Lena",
-  "Miles",
-  "Nina",
-  "Owen",
-  "Priya",
-  "Marco",
-  "Sofia",
-  "Daniel",
-  "Chloe",
-  "Gabriel",
-  "Zoe",
+  "أحمد",
+  "منى",
+  "طارق",
+  "سلمى",
+  "خالد",
+  "هند",
+  "عمر",
+  "ياسمين",
+  "مروان",
+  "نورهان",
+  "زياد",
+  "ملك",
+  "حسام",
+  "رنا",
 ] as const;
 
 const normalizeSmsContactName = (value: string): string =>
-  value.replace(/\s+/g, " ").trim() || "Joseph";
+  value.replace(/\s+/g, " ").trim() || "عميل";
 
 const buildSmsContactList = (
   recipient: string,
