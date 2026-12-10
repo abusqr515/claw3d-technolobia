@@ -129,8 +129,13 @@ export function OfficeFloorNav({
     try {
       const stored = window.localStorage.getItem(DIRECTORY_COLLAPSED_STORAGE_KEY);
       // Read after mount so SSR and the first client render match (avoids a hydration mismatch).
+      // On a phone the directory sits over the 3D scene, so a first visit (nothing
+      // stored yet) starts it as a collapsed drawer. Once the user opens or closes
+      // it, that stored choice always wins, on any width.
+      const firstVisitOnPhone =
+        stored === null && window.matchMedia("(max-width: 767px)").matches;
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (stored === "true") setDirectoryCollapsed(true);
+      if (stored === "true" || firstVisitOnPhone) setDirectoryCollapsed(true);
     } catch {
       // localStorage may be unavailable (private mode, SSR, etc.); ignore.
     }
@@ -151,7 +156,7 @@ export function OfficeFloorNav({
   };
 
   return (
-    <aside className="pointer-events-none fixed left-4 top-24 z-40 flex w-[240px] max-w-[calc(100vw-2rem)] flex-col gap-3">
+    <aside className="pointer-events-none fixed top-24 z-40 flex max-w-[calc(100vw-1.5rem)] flex-col gap-3 max-md:inset-x-3 md:left-4 md:w-[240px]">
       <section className="pointer-events-auto rounded-2xl border border-amber-400/20 bg-black/78 p-3 shadow-2xl backdrop-blur">
         <button
           type="button"

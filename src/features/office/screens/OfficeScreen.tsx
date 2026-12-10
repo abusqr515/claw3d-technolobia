@@ -5226,7 +5226,11 @@ export function OfficeScreen({
       ) : null}
 
       {showOpenClawConsole ? (
-        <section className="pointer-events-auto fixed bottom-3 left-3 z-30 flex w-[520px] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded border border-cyan-500/25 bg-black/78 shadow-2xl backdrop-blur">
+        <section
+          className={`pointer-events-auto fixed z-30 flex w-auto max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded border border-cyan-500/25 bg-black/78 shadow-2xl backdrop-blur max-xl:inset-x-3 xl:bottom-3 xl:left-3 xl:w-[520px] ${
+            debugEnabled ? "max-xl:bottom-[calc(30vh+1.5rem)]" : "max-xl:bottom-3"
+          }`}
+        >
           <div className="flex items-center justify-between border-b border-cyan-500/15 px-3 py-2 font-mono text-[11px] uppercase tracking-[0.18em] text-cyan-200/80">
             <span>سجل أحداث الوكلاء</span>
             <div className="flex items-center gap-2">
@@ -5738,7 +5742,7 @@ export function OfficeScreen({
       ) : null}
 
       {debugEnabled ? (
-        <section className="office-bottom-right fixed bottom-3 right-3 z-50 max-h-[45vh] w-[560px] max-w-[calc(100vw-1.5rem)] overflow-auto rounded border border-slate-700 bg-black/90 p-3 font-mono text-[11px] text-slate-100">
+        <section className="fixed z-50 max-w-[calc(100vw-1.5rem)] overflow-auto rounded border border-slate-700 bg-black/90 p-3 font-mono text-[11px] text-slate-100 max-xl:inset-x-3 max-xl:bottom-3 max-xl:max-h-[30vh] xl:bottom-3 xl:right-3 xl:max-h-[45vh] xl:w-[560px]">
           <div className="mb-2 font-semibold text-cyan-300">office debug</div>
           <div className="mb-2 text-slate-400">
             status: {status} | agents: {state.agents.length}
