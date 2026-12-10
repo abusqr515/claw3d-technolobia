@@ -4643,6 +4643,29 @@ export function OfficeScreen({
     if (status === "connected") setConnectPanelForced(false);
   }, [status]);
 
+  // Auto-reconnect: once the office has connected in this session, a dropped
+  // socket retries by itself with backoff instead of showing the big card.
+  const [hasConnectedOnce, setHasConnectedOnce] = useState(false);
+  const reconnectAttemptRef = useRef(0);
+  const connectRef = useRef(connect);
+  connectRef.current = connect;
+  useEffect(() => {
+    if (status === "connected") {
+      setHasConnectedOnce(true);
+      reconnectAttemptRef.current = 0;
+    }
+  }, [status]);
+  useEffect(() => {
+    if (!hasConnectedOnce || status !== "disconnected") return;
+    if (!gatewayUrl.trim()) return;
+    const delay = Math.min(30000, 1000 * 2 ** reconnectAttemptRef.current);
+    const id = window.setTimeout(() => {
+      reconnectAttemptRef.current += 1;
+      void connectRef.current();
+    }, delay);
+    return () => window.clearTimeout(id);
+  }, [hasConnectedOnce, status, gatewayUrl]);
+
   const showGatewayLoadingOverlay =
     !agentsLoaded &&
     (!connectPromptReady ||
@@ -4652,7 +4675,8 @@ export function OfficeScreen({
           (status === "connecting" && showDelayedGatewayLoadingOverlay))));
   const showGatewayConnectOverlay =
     connectPanelForced ||
-    (connectPromptReady &&
+    (!hasConnectedOnce &&
+      connectPromptReady &&
       status === "disconnected" &&
       !agentsLoaded &&
       (shouldPromptForConnect || showDelayedGatewayConnectOverlay));
@@ -4678,6 +4702,11 @@ export function OfficeScreen({
 
   return (
     <main className="relative h-full w-full overflow-hidden bg-black">
+      {hasConnectedOnce && status !== "connected" ? (
+        <div className="pointer-events-none absolute left-1/2 top-2 z-[240] -translate-x-1/2 rounded-full border border-amber-700/50 bg-[#1c1610]/90 px-3 py-1 text-[11px] text-amber-300">
+          إعادة الاتصال…
+        </div>
+      ) : null}
       {status !== "connected" && !showGatewayConnectOverlay ? (
         <button
           type="button"

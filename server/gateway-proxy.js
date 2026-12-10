@@ -68,6 +68,8 @@ const createFrameRateLimiter = (
  * If UPSTREAM_ALLOWLIST env var is set, only those hosts are permitted.
  * Format: comma-separated hostnames, e.g. "gateway.percival-labs.ai,localhost"
  */
+const UPSTREAM_PING_INTERVAL_MS = 20_000;
+
 const isUpstreamAllowed = (url) => {
   const allowlist = (process.env.UPSTREAM_ALLOWLIST || "").trim();
   if (!allowlist) {
@@ -197,6 +199,7 @@ function createGatewayProxy(options) {
     let closed = false;
     const frameRateLimiter = createFrameRateLimiter();
     let upstreamHandshakeTimeoutId = null;
+    let upstreamPingIntervalId = null;
 
     const closeBoth = (code, reason) => {
       if (closed) return;
@@ -205,6 +208,10 @@ function createGatewayProxy(options) {
       if (upstreamHandshakeTimeoutId !== null) {
         clearTimeout(upstreamHandshakeTimeoutId);
         upstreamHandshakeTimeoutId = null;
+      }
+      if (upstreamPingIntervalId !== null) {
+        clearInterval(upstreamPingIntervalId);
+        upstreamPingIntervalId = null;
       }
       try {
         browserWs.close(code, reason);
@@ -355,6 +362,20 @@ function createGatewayProxy(options) {
           upstreamHandshakeTimeoutId = null;
         }
         upstreamReady = true;
+        // Keep the upstream socket warm: many WS servers drop idle peers, and a
+        // dropped upstream is invisible to the user until a request fails.
+        if (upstreamPingIntervalId === null) {
+          upstreamPingIntervalId = setInterval(() => {
+            if (upstreamWs && upstreamWs.readyState === WebSocket.OPEN) {
+              try {
+                upstreamWs.ping();
+              } catch {}
+            }
+          }, UPSTREAM_PING_INTERVAL_MS);
+          if (typeof upstreamPingIntervalId.unref === "function") {
+            upstreamPingIntervalId.unref();
+          }
+        }
         maybeForwardPendingConnect();
       });
 
