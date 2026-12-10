@@ -371,7 +371,7 @@ export default function OfficeControlPage() {
   const crew = useTween(roster.length);
 
   return (
-    <main dir="rtl" className="hud-root mx-auto min-h-[100dvh] w-full max-w-[520px] overflow-x-hidden px-3 pb-6">
+    <main dir="rtl" className="hud-root mx-auto h-[100dvh] w-full max-w-[520px] overflow-y-auto overflow-x-hidden px-3 pb-10">
       <style>{HUD_CSS}</style>
       <div className="hud-bg" aria-hidden="true" />
       <div className="hud-grid" aria-hidden="true" />
