@@ -412,7 +412,7 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
         const data = (await res.json().catch(() => ({}))) as { task?: { title?: string } };
         if (!res.ok || !data.task) return "المهمة مااتكتبتش في القاعدة.";
         onAction();
-        return `المهمة اتكتبت على ${clean(agentName)} وقريناها من القاعدة.`;
+        return `المهمة اتكتبت في القاعدة للوكيل ${clean(agentName)} وقريناها.`;
       }
       if (name === "read_agents") {
         const res = await fetch("/api/office/state", { cache: "no-store" });
@@ -620,7 +620,6 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
           for (const call of message.toolCall.functionCalls) {
             const toolName = String(call.name ?? "");
             const result = await runTool(toolName, call.args ?? {});
-            push("system", result);
             setSteps((prev) => [...prev.slice(-5), { label: TOOL_LABEL[toolName] ?? "خطوة", result, at: Date.now() }]);
             setProbeLines((prev) => [...prev, "أداة " + (TOOL_LABEL[toolName] ?? "خطوة") + ": " + result]);
             responses.push({ id: call.id, name: call.name, response: { result } });

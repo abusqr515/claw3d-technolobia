@@ -295,6 +295,18 @@ export default function OfficeControlPage() {
   // الكراسي الحقيقية بس (W01..E08): وكلاء المهام الداخليين مش موظفين ومش بيظهروا.
   const SEAT_CODE = /^[WE][0-9]{2}$/;
 
+  // «شغال» من الشغل الحقيقي: مهمة In_Progress على الوكيل أو مهمة حالية مكتوبة عليه.
+  const busyCodes = useMemo(() => {
+    const set = new Set<string>();
+    for (const task of tasks) {
+      const status = String(pick(task, ["status", "state"]) ?? "").toLowerCase();
+      if (!status.includes("progress")) continue;
+      const code = String(pick(task, ["agent_code", "agent_key"]) ?? "").replace(/\s+/g, "").toUpperCase();
+      if (code) set.add(code);
+    }
+    return set;
+  }, [tasks]);
+
   const roster = useMemo(() => {
     const list: Array<{ code: string; name: string; role: string; state: Scene; task: string }> = [];
     const seen = new Set<string>();
@@ -304,17 +316,20 @@ export default function OfficeControlPage() {
       if (!code || !name || seen.has(code)) continue;
       if (!SEAT_CODE.test(code)) continue;
       seen.add(code);
+      const task = clean(pick(row, ["current_task", "task"]));
+      const declared = sceneOf(String(pick(row, ["status", "state"]) ?? ""));
+      const state: Scene = declared === "idle" && (busyCodes.has(code) || Boolean(task)) ? "running" : declared;
       list.push({
         code,
         name,
         role: clean(pick(row, ["role_ar", "role"]), "عضو الفريق"),
-        state: sceneOf(String(pick(row, ["status", "state"]) ?? "")),
-        task: clean(pick(row, ["current_task", "task"])),
+        state,
+        task,
       });
     }
     const order: Record<Scene, number> = { waiting: 0, running: 1, error: 2, idle: 3 };
     return list.sort((a, b) => order[a.state] - order[b.state]);
-  }, [agents]);
+  }, [agents, busyCodes]);
 
   const counts = useMemo(() => {
     const base: Record<Scene, number> = { running: 0, waiting: 0, error: 0, idle: 0 };
@@ -380,7 +395,7 @@ export default function OfficeControlPage() {
       const data = (await res.json().catch(() => ({}))) as { task?: { title?: string } };
       if (!res.ok || !data.task) setNote("المهمة مااتكتبتش — جرّب تاني");
       else {
-        setNote(`المهمة على ${nameOf(selected)} وقريناها من القاعدة`);
+        setNote(`المهمة اتكتبت في القاعدة للوكيل ${nameOf(selected)} وقريناها`);
         setTitle("");
         await load();
       }
