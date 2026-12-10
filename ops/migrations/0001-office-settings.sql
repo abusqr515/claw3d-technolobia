@@ -8,7 +8,7 @@
 begin;
 
 create table if not exists office.office_settings (
-  user_email text primary key default '2ldolar777@gmail.com'::text,
+  user_email text primary key,
   settings   jsonb not null default '{}'::jsonb,
   version    integer not null default 1,
   updated_at timestamptz not null default now()
@@ -18,6 +18,8 @@ comment on table office.office_settings is
   'إعدادات مكتب تكنولوبيا للمالك: صف واحد لكل مستخدم، كل الإعدادات في عمود settings واحد.';
 comment on column office.office_settings.settings is
   'كل إعدادات الاستوديو: gateway, office, officeFloors, activeFloorId, deskAssignments, avatars, focused, analytics, voiceReplies, standup, taskBoard, officeLayouts (لقطات تصميم المكتب).';
+comment on column office.office_settings.user_email is
+  'إيميل المالك من الجلسة المصادَق عليها. ممنوع أي default على العمود ده: قيمة افتراضية على المفتاح بتخلّي أي صف من غير إيميل يتكتب لمستخدم غلط من غير أي خطأ.';
 comment on column office.office_settings.version is
   'رقم نسخة الصف، يزيد مع كل كتابة، يمنع الكتابة القديمة إنها تغلب الأحدث (optimistic lock).';
 
@@ -43,7 +45,8 @@ commit;
 --    select policyname, cmd, qual from pg_policies
 --      where schemaname='office' and tablename='office_settings';            -- المتوقع owner_all / ALL / office.is_office_owner()
 -- 5) اختبار كتابة وقراءة (وبعده امسح صف الاختبار):
---    insert into office.office_settings (settings) values ('{"probe":"write-test"}'::jsonb);
+--    insert into office.office_settings (user_email, settings)
+--      values ('2ldolar777@gmail.com', '{"probe":"write-test"}'::jsonb);
 --    select user_email, settings, version from office.office_settings;       -- صف واحد فيه probe
 --    update office.office_settings set settings='{}'::jsonb, version=version+1, updated_at=now();
 --    select user_email, settings, version from office.office_settings;       -- version زادت 1
