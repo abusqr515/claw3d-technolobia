@@ -4,6 +4,7 @@ import { requireStudioAuth } from "@/lib/server/studio-guard";
 import { OfficeDbError, isOfficeDbConfigured } from "@/lib/server/office-db";
 import {
   appendWaMessage,
+  arabicOnly,
   handoffToOfficeBus,
   readWaBrains,
   readWaThread,
@@ -93,7 +94,7 @@ export async function POST(request: Request) {
     }
     const reply = await appendWaMessage({
       direction: "in",
-      text: answer.text,
+      text: arabicOnly(answer.text),
       brain: brain.id,
       brainName: brain.name,
       fromAgent: brain.code,

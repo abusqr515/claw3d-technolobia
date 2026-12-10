@@ -159,7 +159,7 @@ const BRAIN_FALLBACK: WaBrain[] = [
 const AR_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
 const toArabicDigits = (value: string): string => value.replace(/[0-9]/g, (d) => AR_DIGITS[Number(d)]);
 
-const arabicOnly = (value: string): string => {
+export const arabicOnly = (value: string): string => {
   const cleaned = value
     .replace(/[A-Za-z][A-Za-z0-9_.\-]*/g, " ")
     .replace(/[()\[\]]/g, " ")
