@@ -459,10 +459,11 @@ const DeskNamePlates = memo(function DeskNamePlates({
         <Html key={plate.key} position={[plate.x, 0.95, plate.z]} center zIndexRange={[5, 0]} style={{ pointerEvents: "none" }}>
           <div
             dir="rtl"
-            className="max-w-[92px] rounded-md border border-amber-500/50 bg-[#120e08]/90 px-1.5 py-0.5 text-center text-[10px] font-bold leading-tight text-amber-100 shadow md:max-w-none md:whitespace-nowrap md:px-2 md:text-[11px]"
+            className="max-w-[92px] whitespace-nowrap rounded-md border border-amber-500/50 bg-[#120e08]/90 px-1 py-0 text-center text-[10px] font-bold leading-tight text-amber-100 shadow md:max-w-none md:whitespace-nowrap md:px-2 md:text-[11px]"
           >
             {plate.code ? <div className="text-amber-400 md:ml-1 md:inline">{plate.code}</div> : null}
-            <span>{plate.name}</span>
+            <span className="md:hidden">{plate.name.split(" ")[0]}</span>
+            <span className="max-md:hidden">{plate.name}</span>
           </div>
         </Html>
       ))}
