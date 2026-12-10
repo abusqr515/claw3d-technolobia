@@ -1,17 +1,17 @@
 "use client";
 
 /**
- * مركز تحكم تكنولوبيا — المرحلة أ: بيانات حقيقية وموافقات شغالة.
+ * مركز تحكم تكنولوبيا — واجهة HUD.
  *
- * كل حاجة على الشاشة بتيجي من القاعدة: agents_state للوكلاء، office_tasks
- * للمهام، approval_requests للموافقات. مفيش صف تجريبي ولا نص مكتوب سلفًا.
- * القرار بيتكتب في القاعدة فعلًا، وبعد الكتابة بنعيد القراءة ونعرض اللي اتخزن.
+ * المرحلة أ: الشكل المستقبلي + البيانات الحقيقية + الموافقات اللي بتكتب في القاعدة.
+ * الكرة في النص هي مدخل الصوت، ولسه مش موصولة، ومكتوب عليها كده صريح لحد ما
+ * المرحلة اللي بعدها توصّلها.
  *
- * الشريط الصوتي بيتبني في المرحلة اللي بعدها على /advisor-live وبوابة الصوت؛
- * لحد ما يشتغل مفيش زرار صوت على الشاشة، عشان مايبقاش فيه زرار مش موصول.
+ * كل رقم على الشاشة مقروء من القاعدة: agents_state للوكلاء، office_tasks
+ * للمهام، approval_requests للموافقات. مفيش صف تجريبي ولا رقم مخترع.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 type AgentRow = Record<string, unknown>;
 type TaskRow = Record<string, unknown>;
@@ -28,10 +28,7 @@ const ar = (value: string | number): string => String(value).replace(/[0-9]/g, (
 
 const LATIN = /[A-Za-z][A-Za-z0-9_.\-]*/g;
 const clean = (value: unknown, fallback = ""): string => {
-  const text = String(value ?? "")
-    .replace(LATIN, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const text = String(value ?? "").replace(LATIN, " ").replace(/\s+/g, " ").trim();
   return text || fallback;
 };
 
@@ -43,14 +40,23 @@ const pick = (row: Record<string, unknown>, keys: string[]): unknown => {
   return undefined;
 };
 
-const STATE_LABEL: Record<string, string> = {
+type Scene = "running" | "waiting" | "error" | "idle";
+
+const STATE_LABEL: Record<Scene, string> = {
   running: "شغال",
-  waiting: "مستني موافقة",
+  waiting: "مستني",
   error: "واقف",
   idle: "متاح",
 };
 
-const sceneOf = (status: string): keyof typeof STATE_LABEL => {
+const STATE_COLOR: Record<Scene, string> = {
+  running: "#5cf2b0",
+  waiting: "#f7c25a",
+  error: "#ff7a7a",
+  idle: "#7fa8d8",
+};
+
+const sceneOf = (status: string): Scene => {
   const value = status.toLowerCase();
   if (value.includes("waiting") || value.includes("approval") || value.includes("pending")) return "waiting";
   if (value.includes("progress") || value.includes("running") || value.includes("active")) return "running";
@@ -58,12 +64,139 @@ const sceneOf = (status: string): keyof typeof STATE_LABEL => {
   return "idle";
 };
 
-const CHIP: Record<string, string> = {
-  running: "bg-[#173d2a] text-[#7fe0a3] ring-[#2f8f5b]",
-  waiting: "bg-[#3d3317] text-[#f0b64a] ring-[#a8792a]",
-  error: "bg-[#3d1c1c] text-[#f08a8a] ring-[#8f3a3a]",
-  idle: "bg-[#242438] text-[#a9a4c0] ring-[#4a4a66]",
-};
+const HUD_CSS = `
+.hud-root {
+  position: relative;
+  background: #04070d;
+  color: #cfe9ff;
+  font-family: ui-sans-serif, system-ui, "Segoe UI", Tahoma, sans-serif;
+  isolation: isolate;
+}
+.hud-bg {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(60% 42% at 50% 8%, rgba(40,140,220,0.20), transparent 70%),
+    radial-gradient(50% 40% at 12% 82%, rgba(120,80,220,0.16), transparent 72%),
+    radial-gradient(46% 38% at 92% 62%, rgba(0,180,190,0.12), transparent 70%),
+    #04070d;
+}
+.hud-grid {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.30;
+  background-image:
+    linear-gradient(rgba(70,150,210,0.16) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(70,150,210,0.16) 1px, transparent 1px);
+  background-size: 26px 26px;
+  mask-image: radial-gradient(70% 60% at 50% 35%, #000 30%, transparent 85%);
+  -webkit-mask-image: radial-gradient(70% 60% at 50% 35%, #000 30%, transparent 85%);
+}
+.hud-scan {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.5;
+  background: repeating-linear-gradient(180deg, rgba(120,200,255,0.045) 0 1px, transparent 1px 3px);
+  animation: hud-scan 9s linear infinite;
+}
+@keyframes hud-scan { from { background-position-y: 0; } to { background-position-y: 60px; } }
+.hud-title { color: #eaf6ff; text-shadow: 0 0 14px rgba(90,190,255,0.55); letter-spacing: 0.02em; }
+.hud-clock { color: #8fd0ff; text-shadow: 0 0 10px rgba(90,190,255,0.5); }
+.hud-dot { background: #5cf2b0; box-shadow: 0 0 8px #5cf2b0; animation: hud-blink 1.8s ease-in-out infinite; }
+@keyframes hud-blink { 0%,100% { opacity: 1; } 50% { opacity: 0.25; } }
+.hud-section { color: #8fd0ff; text-shadow: 0 0 10px rgba(70,170,255,0.35); }
+.hud-tile {
+  border: 1px solid rgba(80,170,235,0.22);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(12,32,52,0.75), rgba(6,16,28,0.72));
+  box-shadow: inset 0 0 22px rgba(40,140,220,0.10), 0 0 0 1px rgba(10,30,50,0.5);
+  padding: 7px 9px;
+  backdrop-filter: blur(6px);
+}
+.hud-figure { text-shadow: 0 0 16px currentColor; line-height: 1.15; }
+.hud-panel {
+  border: 1px solid rgba(80,170,235,0.20);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(10,26,44,0.78), rgba(5,13,24,0.82));
+  box-shadow: inset 0 0 26px rgba(40,140,220,0.10), 0 0 18px rgba(20,80,140,0.10);
+  backdrop-filter: blur(7px);
+}
+.hud-chip {
+  border: 1px solid rgba(90,190,255,0.32);
+  border-radius: 999px;
+  padding: 1px 7px;
+  color: #8fd0ff;
+  background: rgba(12,40,64,0.7);
+}
+.hud-btn { border-radius: 10px; border: 1px solid transparent; transition: transform 0.12s ease, box-shadow 0.2s ease; }
+.hud-btn:active { transform: scale(0.985); }
+.hud-btn-go {
+  color: #04120c;
+  background: linear-gradient(180deg, #74ffc2, #2ecf8b);
+  box-shadow: 0 0 18px rgba(70,240,170,0.35), inset 0 0 12px rgba(255,255,255,0.25);
+}
+.hud-btn-stop {
+  color: #2a0707;
+  background: linear-gradient(180deg, #ff9b9b, #e05c5c);
+  box-shadow: 0 0 18px rgba(240,90,90,0.30), inset 0 0 12px rgba(255,255,255,0.20);
+}
+.hud-input {
+  border: 1px solid rgba(80,170,235,0.25);
+  border-radius: 10px;
+  background: rgba(6,18,30,0.9);
+  color: #dff0ff;
+  outline: none;
+}
+.hud-input:focus { border-color: rgba(110,210,255,0.55); box-shadow: 0 0 0 2px rgba(60,160,230,0.18); }
+.orb-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 168px; height: 168px;
+}
+.orb-core {
+  width: 92px; height: 92px; border-radius: 999px;
+  background:
+    radial-gradient(circle at 34% 30%, rgba(220,250,255,0.95), rgba(70,190,255,0.75) 42%, rgba(20,90,160,0.55) 70%, rgba(6,24,44,0.2) 100%);
+  box-shadow: 0 0 40px rgba(80,200,255,0.55), 0 0 90px rgba(40,140,230,0.35), inset 0 0 26px rgba(255,255,255,0.35);
+  animation: orb-breathe 3.4s ease-in-out infinite;
+}
+@keyframes orb-breathe {
+  0%,100% { transform: scale(1); filter: brightness(1); }
+  50% { transform: scale(1.07); filter: brightness(1.18); }
+}
+.orb-ring {
+  position: absolute; border-radius: 999px; border: 1px solid rgba(110,205,255,0.45);
+}
+.orb-ring-1 { width: 128px; height: 128px; border-style: dashed; animation: orb-spin 14s linear infinite; }
+.orb-ring-2 { width: 162px; height: 162px; border-color: rgba(150,120,255,0.35); animation: orb-spin 22s linear infinite reverse; }
+@keyframes orb-spin { to { transform: rotate(360deg); } }
+.orb-glow {
+  position: absolute; width: 210px; height: 210px; border-radius: 999px;
+  background: radial-gradient(circle, rgba(70,180,255,0.22), transparent 62%);
+  animation: orb-breathe 3.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .orb-core, .orb-glow, .orb-ring-1, .orb-ring-2, .hud-scan, .hud-dot { animation: none; }
+}
+`;
+
+/** رقم بيمشي لهدفه بدل ما ينط — إحساس لحظي من غير كذب في القيمة. */
+function useTween(target: number, ms = 500): number {
+  const [value, setValue] = useState(target);
+  const fromRef = useRef(target);
+  useEffect(() => {
+    const from = fromRef.current;
+    if (from === target) return;
+    const started = performance.now();
+    let frame = 0;
+    const step = () => {
+      const t = Math.min(1, (performance.now() - started) / ms);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setValue(Math.round(from + (target - from) * eased));
+      if (t < 1) frame = requestAnimationFrame(step);
+      else fromRef.current = target;
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [target, ms]);
+  return value;
+}
 
 export default function OfficeControlPage() {
   const [agents, setAgents] = useState<AgentRow[]>([]);
@@ -74,7 +207,8 @@ export default function OfficeControlPage() {
   const [selected, setSelected] = useState("");
   const [title, setTitle] = useState("");
   const [sending, setSending] = useState(false);
-  const [updated, setUpdated] = useState<string>("");
+  const [updated, setUpdated] = useState("");
+  const [clock, setClock] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -93,15 +227,63 @@ export default function OfficeControlPage() {
         setRows(Array.isArray(data.rows) ? data.rows : []);
       }
     } catch {
-      /* keep the last good read on screen instead of blanking it */
+      /* keep the last good read instead of blanking the screen */
     }
   }, []);
 
   useEffect(() => {
     void load();
-    const timer = setInterval(load, 10000);
-    return () => clearInterval(timer);
+    const poll = setInterval(load, 8000);
+    const tick = setInterval(() => {
+      setClock(new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
+    }, 1000);
+    return () => {
+      clearInterval(poll);
+      clearInterval(tick);
+    };
   }, [load]);
+
+  const roster = useMemo(() => {
+    const list: Array<{ code: string; name: string; role: string; state: Scene; task: string }> = [];
+    const seen = new Set<string>();
+    for (const row of agents) {
+      const code = String(pick(row, ["agent_code", "agent_key", "code"]) ?? "").replace(/\s+/g, "").toUpperCase();
+      const name = clean(pick(row, ["name_ar", "name"]));
+      if (!code || !name || seen.has(code)) continue;
+      seen.add(code);
+      list.push({
+        code,
+        name,
+        role: clean(pick(row, ["role_ar", "role"]), "عضو الفريق"),
+        state: sceneOf(String(pick(row, ["status", "state"]) ?? "")),
+        task: clean(pick(row, ["current_task", "task"])),
+      });
+    }
+    const order: Record<Scene, number> = { waiting: 0, running: 1, error: 2, idle: 3 };
+    return list.sort((a, b) => order[a.state] - order[b.state]);
+  }, [agents]);
+
+  const counts = useMemo(() => {
+    const base: Record<Scene, number> = { running: 0, waiting: 0, error: 0, idle: 0 };
+    for (const item of roster) base[item.state] += 1;
+    return base;
+  }, [roster]);
+
+  const openTasks = useMemo(
+    () =>
+      tasks.filter((task) => {
+        const payload = task.payload;
+        if (payload && typeof payload === "object" && (payload as Record<string, unknown>).test === true) return false;
+        const status = String(pick(task, ["status", "state"]) ?? "").toLowerCase();
+        return status && !["done", "completed", "closed", "cancelled", "canceled"].includes(status);
+      }).length,
+    [tasks],
+  );
+
+  const nameOf = useCallback(
+    (code: string) => roster.find((item) => item.code === code.toUpperCase())?.name ?? "موظف المكتب",
+    [roster],
+  );
 
   const decide = useCallback(
     async (id: string, decision: "approve" | "reject") => {
@@ -115,7 +297,7 @@ export default function OfficeControlPage() {
         });
         if (!res.ok) setNote("القرار ماوصلش للقاعدة — جرّب تاني");
         else {
-          setNote(decision === "approve" ? "تمت الموافقة واتكتبت في القاعدة" : "تم الرفض واتكتب في القاعدة");
+          setNote(decision === "approve" ? "القرار اتكتب في القاعدة" : "الرفض اتكتب في القاعدة");
           await load();
         }
       } catch {
@@ -137,101 +319,104 @@ export default function OfficeControlPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ agent_code: selected, title: title.trim() }),
       });
-      const data = (await res.json().catch(() => ({}))) as { task?: { title?: string; status?: string } };
-      if (!res.ok || !data.task) {
-        setNote("المهمة مااتكتبتش في القاعدة — جرّب تاني");
-      } else {
-        setNote(`المهمة اتكتبت على ${nameOf(selected)} وقريناها من القاعدة`);
+      const data = (await res.json().catch(() => ({}))) as { task?: { title?: string } };
+      if (!res.ok || !data.task) setNote("المهمة مااتكتبتش — جرّب تاني");
+      else {
+        setNote(`المهمة على ${nameOf(selected)} وقريناها من القاعدة`);
         setTitle("");
         await load();
       }
     } catch {
-      setNote("المهمة مااتكتبتش في القاعدة — جرّب تاني");
+      setNote("المهمة مااتكتبتش — جرّب تاني");
     } finally {
       setSending(false);
     }
-  }, [load, selected, title]);
+  }, [load, nameOf, selected, title]);
 
-  const roster = useMemo(() => {
-    const list: Array<{ code: string; name: string; role: string; state: keyof typeof STATE_LABEL; task: string }> = [];
-    for (const row of agents) {
-      const code = String(pick(row, ["agent_code", "agent_key", "code"]) ?? "").replace(/\s+/g, "").toUpperCase();
-      const name = clean(pick(row, ["name_ar", "name"]));
-      if (!code || !name) continue;
-      const own = String(pick(row, ["status", "state"]) ?? "");
-      list.push({
-        code,
-        name,
-        role: clean(pick(row, ["role_ar", "role"]), "عضو الفريق"),
-        state: sceneOf(own),
-        task: clean(pick(row, ["current_task", "task"])),
-      });
-    }
-    const order: Record<string, number> = { waiting: 0, running: 1, error: 2, idle: 3 };
-    return list.sort((a, b) => (order[a.state] ?? 9) - (order[b.state] ?? 9));
-  }, [agents]);
-
-  const nameOf = useCallback(
-    (code: string) => roster.find((item) => item.code === code.toUpperCase())?.name ?? "موظف المكتب",
-    [roster],
-  );
-
-  const openTasks = tasks.filter((task) => {
-    const payload = task.payload;
-    if (payload && typeof payload === "object" && (payload as Record<string, unknown>).test === true) return false;
-    const status = String(pick(task, ["status", "state"]) ?? "").toLowerCase();
-    return status && !["done", "completed", "closed", "cancelled", "canceled"].includes(status);
-  }).length;
-
-  const counts = useMemo(() => {
-    const base: Record<string, number> = { running: 0, waiting: 0, error: 0, idle: 0 };
-    for (const item of roster) base[item.state] = (base[item.state] ?? 0) + 1;
-    return base;
-  }, [roster]);
+  const running = useTween(counts.running);
+  const waiting = useTween(rows.length);
+  const opened = useTween(openTasks);
+  const crew = useTween(roster.length);
 
   return (
-    <main dir="rtl" className="mx-auto flex min-h-[100dvh] w-full max-w-[520px] flex-col bg-[#14141f] text-[#f3efe6]">
-      <header className="sticky top-0 z-10 border-b border-[#2e2e44] bg-[#14141f]/97 px-3 py-2 backdrop-blur">
-        <div className="flex items-center justify-between">
-          <h1 className="text-[15px] font-bold">مركز تحكم تكنولوبيا</h1>
-          <span className="text-[10px] text-[#8d8878]">{updated ? `آخر قراءة ${updated}` : "بيقرا…"}</span>
+    <main dir="rtl" className="hud-root mx-auto min-h-[100dvh] w-full max-w-[520px] overflow-x-hidden px-3 pb-6">
+      <style>{HUD_CSS}</style>
+      <div className="hud-bg" aria-hidden="true" />
+      <div className="hud-grid" aria-hidden="true" />
+      <div className="hud-scan" aria-hidden="true" />
+
+      <header className="relative z-10 flex items-center justify-between pt-3">
+        <div>
+          <p className="text-[10px] tracking-[0.35em] text-[#4f7fa8]">تكنولوبيا</p>
+          <h1 className="hud-title text-[17px] font-bold">مركز التحكم</h1>
         </div>
-        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[#b9b4a6]">
-          <span>{ar(roster.length)} في المكتب</span>
-          <span className="text-[#7fe0a3]">{ar(counts.running)} شغال</span>
-          <span className="text-[#f0b64a]">{ar(rows.length)} مستني موافقتك</span>
-          <span>{ar(openTasks)} مهمة مفتوحة</span>
+        <div className="text-left">
+          <p className="hud-clock text-[13px] tabular-nums">{clock || "—"}</p>
+          <p className="flex items-center gap-1 text-[9px] text-[#4f7fa8]">
+            <span className="hud-dot inline-block h-[6px] w-[6px] rounded-full" />
+            قراءة حية
+          </p>
         </div>
       </header>
 
+      <section className="relative z-10 mt-4 flex flex-col items-center">
+        <div className="orb-wrap" aria-hidden="true">
+          <span className="orb-ring orb-ring-1" />
+          <span className="orb-ring orb-ring-2" />
+          <span className="orb-core" />
+          <span className="orb-glow" />
+        </div>
+        <p className="mt-3 text-[12px] font-bold text-[#9fd4ff]">الصوت اللايف</p>
+        <p className="mt-1 rounded-full border border-[#20415f] bg-[#08131f]/80 px-3 py-[2px] text-[10px] text-[#5f8db5]">
+          غير موصول — المرحلة الجاية
+        </p>
+      </section>
+
+      <section className="relative z-10 mt-4 grid grid-cols-2 gap-2">
+        {[
+          { label: "في المكتب", value: crew, tone: "#9fd4ff" },
+          { label: "شغال دلوقتي", value: running, tone: "#5cf2b0" },
+          { label: "مستني موافقة", value: waiting, tone: "#f7c25a" },
+          { label: "مهمة مفتوحة", value: opened, tone: "#c9a6f0" },
+        ].map((tile) => (
+          <div key={tile.label} className="hud-tile">
+            <p className="text-[10px] text-[#5f8db5]">{tile.label}</p>
+            <p className="hud-figure text-[22px] font-bold tabular-nums" style={{ color: tile.tone }}>
+              {ar(tile.value)}
+            </p>
+          </div>
+        ))}
+      </section>
+
       {note ? (
-        <p className="mx-3 mt-2 rounded-lg bg-[#23233a] px-2 py-1 text-[11px] text-[#9fe0b4]">{note}</p>
+        <p className="relative z-10 mt-3 rounded-lg border border-[#1f4a37] bg-[#07160f]/90 px-2 py-1 text-[11px] text-[#7fe0a3]">
+          {note}
+        </p>
       ) : null}
 
-      <section className="px-3 pt-3">
-        <h2 className="mb-1 text-[13px] font-bold text-[#f0b64a]">مستني موافقتك</h2>
+      <section className="relative z-10 mt-4">
+        <div className="mb-2 flex items-center justify-between">
+          <h2 className="hud-section text-[12px] font-bold">مستني موافقتك</h2>
+          <span className="text-[10px] text-[#4f7fa8]">{ar(rows.length)} طلب</span>
+        </div>
         {rows.length === 0 ? (
-          <p className="rounded-lg bg-[#1d1d2e] px-2 py-3 text-center text-[11px] text-[#8d8878]">
-            مفيش طلبات معلقة دلوقتي
-          </p>
+          <p className="hud-panel px-2 py-3 text-center text-[11px] text-[#4f7fa8]">مفيش طلبات معلقة</p>
         ) : (
           rows.map((row) => {
             const code = String(row.agent_code ?? "").toUpperCase();
             return (
-              <article key={row.id} className="mb-2 rounded-xl bg-[#1d1d2e] p-2 ring-1 ring-[#2e2e44]">
+              <article key={row.id} className="hud-panel mb-2 p-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[12px] font-bold">{nameOf(code)}</span>
-                  <span className="text-[10px] text-[#8d8878]">{clean(row.action_type, "طلب")}</span>
+                  <span className="text-[12px] font-bold text-[#e8f4ff]">{nameOf(code)}</span>
+                  <span className="hud-chip text-[9px]">{clean(row.action_type, "طلب")}</span>
                 </div>
-                <p className="mt-1 text-[12px] leading-5 text-[#ded9cc]">
-                  {clean(row.summary, "طلب موافقة على خطوة")}
-                </p>
+                <p className="mt-1 text-[12px] leading-5 text-[#b9d6ee]">{clean(row.summary, "طلب موافقة على خطوة")}</p>
                 <div className="mt-2 flex gap-2">
                   <button
                     type="button"
                     disabled={busy === row.id}
                     onClick={() => void decide(row.id, "approve")}
-                    className="flex-1 rounded-lg bg-[#2f8f5b] py-2 text-[12px] font-bold text-white disabled:opacity-50"
+                    className="hud-btn hud-btn-go flex-1 py-[7px] text-[12px] font-bold disabled:opacity-40"
                   >
                     موافقة
                   </button>
@@ -239,7 +424,7 @@ export default function OfficeControlPage() {
                     type="button"
                     disabled={busy === row.id}
                     onClick={() => void decide(row.id, "reject")}
-                    className="flex-1 rounded-lg bg-[#8f3a3a] py-2 text-[12px] font-bold text-white disabled:opacity-50"
+                    className="hud-btn hud-btn-stop flex-1 py-[7px] text-[12px] font-bold disabled:opacity-40"
                   >
                     رفض
                   </button>
@@ -250,37 +435,47 @@ export default function OfficeControlPage() {
         )}
       </section>
 
-      <section className="px-3 pt-2">
-        <h2 className="mb-1 text-[13px] font-bold text-[#9fc7f0]">الوكلاء</h2>
-        <ul className="overflow-hidden rounded-xl ring-1 ring-[#2e2e44]">
-          {roster.slice(0, 14).map((item) => (
-            <li key={item.code} className="flex items-start gap-2 border-b border-[#242438] bg-[#1a1a29] px-2 py-2 last:border-b-0">
-              <span className={`mt-[2px] shrink-0 rounded-md px-1 py-[1px] text-[10px] ring-1 ${CHIP[item.state]}`}>
-                {STATE_LABEL[item.state]}
-              </span>
+      <section className="relative z-10 mt-4">
+        <div className="mb-2 flex items-center justify-between">
+          <h2 className="hud-section text-[12px] font-bold">الوكلاء</h2>
+          <span className="text-[10px] text-[#4f7fa8]">{ar(roster.length)} وكيل</span>
+        </div>
+        <ul className="hud-panel divide-y divide-[#122a3d] overflow-hidden">
+          {roster.slice(0, 12).map((item) => (
+            <li key={item.code} className="flex items-start gap-2 px-2 py-[7px]">
+              <span
+                className="mt-[5px] h-[7px] w-[7px] shrink-0 rounded-full"
+                style={{ background: STATE_COLOR[item.state], boxShadow: `0 0 8px ${STATE_COLOR[item.state]}` }}
+                aria-hidden="true"
+              />
               <span className="min-w-0 flex-1">
-                <span className="block text-[12px] font-bold">{item.name}</span>
-                <span className="block truncate text-[10px] text-[#8d8878]">{item.role}</span>
-                {item.task ? <span className="mt-[2px] block text-[11px] text-[#ded9cc]">{item.task}</span> : null}
+                <span className="flex items-baseline justify-between gap-2">
+                  <span className="truncate text-[12px] font-bold text-[#e8f4ff]">{item.name}</span>
+                  <span className="shrink-0 text-[9px]" style={{ color: STATE_COLOR[item.state] }}>
+                    {STATE_LABEL[item.state]}
+                  </span>
+                </span>
+                <span className="block truncate text-[10px] text-[#4f7fa8]">{item.role}</span>
+                {item.task ? <span className="mt-[1px] block truncate text-[11px] text-[#9dbfda]">{item.task}</span> : null}
               </span>
             </li>
           ))}
-          {roster.length === 0 ? (
-            <li className="bg-[#1a1a29] px-2 py-3 text-center text-[11px] text-[#8d8878]">بيقرا الوكلاء…</li>
-          ) : null}
+          {roster.length === 0 ? <li className="px-2 py-3 text-center text-[11px] text-[#4f7fa8]">بيقرا…</li> : null}
         </ul>
-        {roster.length > 14 ? (
-          <p className="mt-1 text-[10px] text-[#8d8878]">بيظهر {ar(14)} من {ar(roster.length)}</p>
+        {roster.length > 12 ? (
+          <p className="mt-1 text-[10px] text-[#4f7fa8]">
+            بيظهر {ar(12)} من {ar(roster.length)}
+          </p>
         ) : null}
       </section>
 
-      <section className="px-3 pt-3 pb-6">
-        <h2 className="mb-1 text-[13px] font-bold text-[#c9a6f0]">وزّع مهمة</h2>
-        <div className="rounded-xl bg-[#1d1d2e] p-2 ring-1 ring-[#2e2e44]">
+      <section className="relative z-10 mt-4">
+        <h2 className="hud-section mb-2 text-[12px] font-bold">وزّع مهمة</h2>
+        <div className="hud-panel p-2">
           <select
             value={selected}
             onChange={(event) => setSelected(event.target.value)}
-            className="mb-2 w-full rounded-lg bg-[#242438] px-2 py-2 text-[12px] text-[#f3efe6]"
+            className="hud-input mb-2 w-full px-2 py-2 text-[12px]"
           >
             <option value="">اختار وكيل</option>
             {roster.map((item) => (
@@ -294,18 +489,22 @@ export default function OfficeControlPage() {
             onChange={(event) => setTitle(event.target.value)}
             rows={2}
             placeholder="اكتب المهمة"
-            className="w-full resize-none rounded-lg bg-[#242438] px-2 py-2 text-[12px] text-[#f3efe6] placeholder:text-[#6f6a7d]"
+            className="hud-input w-full resize-none px-2 py-2 text-[12px] placeholder:text-[#3d6482]"
           />
           <button
             type="button"
             disabled={sending || !selected || title.trim().length < 2}
             onClick={() => void assign()}
-            className="mt-2 w-full rounded-lg bg-[#4b3a8f] py-2 text-[12px] font-bold text-white disabled:opacity-40"
+            className="hud-btn hud-btn-go mt-2 w-full py-[7px] text-[12px] font-bold disabled:opacity-40"
           >
             {sending ? "بيوزّع…" : "وزّع"}
           </button>
         </div>
       </section>
+
+      <p className="relative z-10 mt-3 text-center text-[9px] text-[#33566f]">
+        {updated ? `آخر قراءة من القاعدة ${updated}` : "بيقرا من القاعدة…"}
+      </p>
     </main>
   );
 }
