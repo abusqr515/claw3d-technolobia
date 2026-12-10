@@ -2211,6 +2211,49 @@ const GATEWAY_STATUS_AR: Record<string, string> = {
   error: "خطأ",
 };
 
+/**
+ * Tells the owner the truth about the scene, not about the socket.
+ *
+ * The office can be "connected" while the canvas shows nothing (a floor switch
+ * rebuilds the whole scene, a slow GPU can take seconds). So this samples the
+ * real drawing buffer and reports whether anything is actually painted there.
+ * No timers: while the canvas stays blank the veil stays, and it lifts on the
+ * frame the scene comes back.
+ */
+const ScenePaintProbe = ({ onChange }: { onChange: (painted: boolean) => void }) => {
+  const { gl } = useThree();
+  const lastSampleRef = useRef(0);
+  const paintedRef = useRef<boolean | null>(null);
+  useFrame((state) => {
+    const now = state.clock.elapsedTime * 1000;
+    if (now - lastSampleRef.current < 400) return;
+    lastSampleRef.current = now;
+    const ctx = gl.getContext() as WebGLRenderingContext | WebGL2RenderingContext;
+    const width = ctx.drawingBufferWidth;
+    const height = ctx.drawingBufferHeight;
+    if (!width || !height) return;
+    const rows = 24;
+    const y = Math.max(0, Math.floor(height * 0.45));
+    const buffer = new Uint8Array(width * rows * 4);
+    try {
+      ctx.readPixels(0, y, width, rows, ctx.RGBA, ctx.UNSIGNED_BYTE, buffer);
+    } catch {
+      return;
+    }
+    let lit = 0;
+    const total = width * rows;
+    for (let i = 0; i < buffer.length; i += 4) {
+      if (buffer[i] + buffer[i + 1] + buffer[i + 2] > 90) lit += 1;
+    }
+    const painted = total > 0 && lit / total > 0.25;
+    if (paintedRef.current !== painted) {
+      paintedRef.current = painted;
+      onChange(painted);
+    }
+  });
+  return null;
+};
+
 const COMPACT_AGENT_BADGE_LIMIT = 6;
 
 const estimatePhoneSpeechDurationMs = (
@@ -2666,6 +2709,13 @@ export function RetroOffice3D({
       ].join(":"),
     [agents.length, gatewayStatus, officeCenterSignal, remoteOfficeEnabled],
   );
+  // True only while the drawing buffer actually holds a painted scene.
+  // The socket can be connected while the canvas is blank, and the owner must
+  // never see "متصل" over an empty room.
+  const [scenePainted, setScenePainted] = useState(false);
+  useEffect(() => {
+    setScenePainted(false);
+  }, [canvasResetKey]);
   // New Idea 7: heatmap mode.
   const [heatmapMode, setHeatmapMode] = useState(false);
   const [trailMode, setTrailMode] = useState(false);
@@ -5182,6 +5232,17 @@ export function RetroOffice3D({
 
   return (
     <div className="relative w-full h-full bg-[#1a1008] font-mono text-white overflow-hidden">
+      {/* Honest loading veil: covers the canvas until a real frame is painted there. */}
+      {!scenePainted ? (
+        <div
+          className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-2 bg-[#1a1008]"
+          data-testid="office-scene-veil"
+          dir="rtl"
+        >
+          <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-amber-400/80" />
+          <p className="text-sm font-semibold text-amber-100/85">بنجهّز المشهد…</p>
+        </div>
+      ) : null}
       {/* 3D Canvas — fills everything. */}
       <div
         className="absolute inset-0"
@@ -5215,7 +5276,11 @@ export function RetroOffice3D({
               far: 100,
             }}
             shadows={{ type: THREE.PCFShadowMap }}
-            gl={{ antialias: true, powerPreference: "high-performance" }}
+            gl={{
+              antialias: true,
+              powerPreference: "high-performance",
+              preserveDrawingBuffer: true,
+            }}
             style={{ width: "100%", height: "100%" }}
             onPointerUp={() => {
               if (drag.kind === "moving") setDrag({ kind: "idle" });
@@ -5223,6 +5288,7 @@ export function RetroOffice3D({
           >
             {/* Ensure camera looks at the active office target after mount. */}
             <CameraRig target={cameraTarget} />
+            <ScenePaintProbe onChange={setScenePainted} />
             <AdaptiveDprController />
 
             {/* Orbit / pan / zoom controls — disabled while follow cam is active or while editing furniture. */}
@@ -7009,15 +7075,18 @@ export function RetroOffice3D({
           ) : null}
           <div
             className={`flex h-7 items-center rounded-md border px-2 text-[10px] font-mono uppercase tracking-[0.12em] ${
-              gatewayStatus === "connected"
+              gatewayStatus === "connected" && scenePainted
                 ? "border-emerald-400/25 bg-emerald-500/10 text-emerald-100"
-                : gatewayStatus === "connecting"
-                  ? "border-amber-400/25 bg-amber-500/10 text-amber-100"
-                  : "border-rose-400/25 bg-rose-500/10 text-rose-100"
+                : gatewayStatus === "disconnected"
+                  ? "border-rose-400/25 bg-rose-500/10 text-rose-100"
+                  : "border-amber-400/25 bg-amber-500/10 text-amber-100"
             }`}
-            title={`المحرك: ${ADAPTER_AR_LABEL[activeAdapterType] ?? activeAdapterType} (${GATEWAY_STATUS_AR[gatewayStatus] ?? gatewayStatus})`}
+            title={`المحرك: ${ADAPTER_AR_LABEL[activeAdapterType] ?? activeAdapterType} (${gatewayStatus === "connected" && !scenePainted ? "بنجهّز المشهد" : (GATEWAY_STATUS_AR[gatewayStatus] ?? gatewayStatus)})`}
           >
-            {ADAPTER_AR_LABEL[activeAdapterType] ?? activeAdapterType} • {GATEWAY_STATUS_AR[gatewayStatus] ?? gatewayStatus}
+            {ADAPTER_AR_LABEL[activeAdapterType] ?? activeAdapterType} •{" "}
+            {gatewayStatus === "connected" && !scenePainted
+              ? "بنجهّز المشهد…"
+              : (GATEWAY_STATUS_AR[gatewayStatus] ?? gatewayStatus)}
           </div>
           {/* New Idea 7: Heatmap toggle. */}
           <button
