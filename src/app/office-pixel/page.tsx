@@ -126,7 +126,7 @@ function Desk({
   agent,
   index,
 }: {
-  agent: { code: string; name: string; role: string; state: string; line: string; progress: number | null };
+  agent: { code: string; name: string; role: string; state: string; line: string; progress: number | null; liveHref?: string };
   index: number;
 }) {
   const skin = ["#e8b98a", "#c98f5f", "#f0c9a0", "#b87a4e"][index % 4];
@@ -157,6 +157,15 @@ function Desk({
         <p className="truncate text-[12px] font-medium text-[#e2f1f8]">{agent.name}</p>
         {agent.role ? <p className="mt-0.5 line-clamp-2 text-[10px] leading-4 text-[#8fb0c1]">{agent.role}</p> : null}
       </div>
+
+      {agent.liveHref ? (
+        <a
+          href={agent.liveHref}
+          className="flex min-h-[36px] items-center justify-center rounded-xl border border-[#24586a] bg-[#08242e] text-[11px] text-[#7ee7e0]"
+        >
+          المستشار بيتكلم
+        </a>
+      ) : null}
 
       <div>
         <div className="h-[6px] w-full overflow-hidden rounded-full bg-[#0d2630]">
@@ -236,6 +245,7 @@ export default function OfficePixelPage() {
         state: pick(row, ["status", "state", "agent_state"]),
         line: arabicOnly(live),
         progress: pickNumber(row, ["progress", "progress_pct", "percent", "completion"]),
+        liveHref: undefined as string | undefined,
       };
     });
     const known = new Set(fromState.map((desk) => desk.code).filter(Boolean));
@@ -249,6 +259,7 @@ export default function OfficePixelPage() {
           state: agent.state ?? "",
           line: "",
           progress: null as number | null,
+          liveHref: undefined as string | undefined,
         };
       })
       .filter((desk) => !known.has(desk.code));
@@ -260,7 +271,11 @@ export default function OfficePixelPage() {
       if (label === "معلق") return 3;
       return 4;
     };
-    return [...fromState.filter((desk) => desk.code), ...fromPresence].sort((a, b) => weight(a.state) - weight(b.state) || a.code.localeCompare(b.code));
+    const all = [...fromState.filter((desk) => desk.code), ...fromPresence];
+    for (const desk of all) {
+      if (/مستشار/.test(desk.name) || /مستشار/.test(desk.role)) desk.liveHref = "/advisor-live";
+    }
+    return all.sort((a, b) => weight(a.state) - weight(b.state) || a.code.localeCompare(b.code));
   }, [agents, stateRows]);
 
   const openTasks = useMemo(() => {
