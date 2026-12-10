@@ -472,7 +472,12 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
         } catch {
           shown = agentName;
         }
-        return `المهمة اتكتبت في القاعدة للوكيل ${shown} وقريناها.`;
+        const tidy = (value: string) =>
+          value
+            .replace(/[()[\]{}<>«»]/g, " ")
+            .replace(/\s+/g, " ")
+            .trim();
+        return `المهمة اتكتبت في القاعدة للوكيل ${tidy(shown)} وقريناها.`;
       }
       if (name === "read_agents") {
         const res = await fetch("/api/office/state", { cache: "no-store" });
