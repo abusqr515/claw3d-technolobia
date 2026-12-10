@@ -105,6 +105,45 @@ function createAccessGate(options) {
 
   const handleHttp = (req, res) => {
     if (!enabled) return false;
+
+    // One-time owner entry: /access?token=... sets the studio_access cookie and
+    // redirects to the app, so the token never has to be typed into a form or
+    // kept in the address bar afterwards.
+    let entryUrl = null;
+    try {
+      entryUrl = new URL(String(req.url || "/"), "http://studio.local");
+    } catch {
+      entryUrl = null;
+    }
+    if (entryUrl && entryUrl.pathname === "/access" && (req.method === "GET" || req.method === "HEAD")) {
+      const provided = String(entryUrl.searchParams.get("token") || "").trim();
+      const shortCode = String(entryUrl.searchParams.get("code") || "").trim();
+      const windowIndex = Math.floor(Date.now() / (30 * 60 * 1000));
+      const entryCodeFor = (index) =>
+        crypto.createHmac("sha256", token).update(String(index)).digest("base64url").slice(0, 12);
+      const codeOk =
+        shortCode.length > 0 &&
+        (safeCompare(shortCode, entryCodeFor(windowIndex)) ||
+          safeCompare(shortCode, entryCodeFor(windowIndex - 1)));
+      if (!safeCompare(provided, token) && !codeOk) {
+        res.statusCode = 401;
+        res.setHeader("Content-Type", "text/plain; charset=utf-8");
+        res.end("Access token is not valid.");
+        return true;
+      }
+      const nextRaw = String(entryUrl.searchParams.get("next") || "/office");
+      const next = nextRaw.startsWith("/") && !nextRaw.startsWith("//") ? nextRaw : "/office";
+      const secure = req.headers?.["x-forwarded-proto"] === "https" || Boolean(req.socket?.encrypted);
+      res.statusCode = 302;
+      res.setHeader(
+        "Set-Cookie",
+        `${cookieName}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${secure ? "; Secure" : ""}`,
+      );
+      res.setHeader("Location", next);
+      res.end();
+      return true;
+    }
+
     const auth = getAuthState(req);
     if (!auth.authorized) {
       const statusCode = auth.limited ? 429 : 401;
