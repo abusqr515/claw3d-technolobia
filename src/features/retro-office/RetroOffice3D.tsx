@@ -5855,7 +5855,7 @@ export function RetroOffice3D({
 
       {/* New Idea 2: Camera preset buttons — top left. */}
       {!readOnly && !immersiveOverlayActive ? (
-        <div className="absolute top-3 left-3 z-20 flex flex-col items-start gap-3">
+        <div className="absolute left-3 top-3 z-20 flex flex-col items-start gap-3 max-md:top-[calc(env(safe-area-inset-top,0px)+0.75rem)]">
           <div className="flex items-center gap-1">
             {(
               [
@@ -5926,7 +5926,7 @@ export function RetroOffice3D({
 
       {/* Title — top center overlay. */}
       {!immersiveOverlayActive ? (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 pointer-events-none select-none z-10">
+        <div className="absolute left-1/2 -translate-x-1/2 top-3 flex flex-col items-center gap-2 pointer-events-none select-none z-10 max-md:top-[calc(env(safe-area-inset-top,0px)+0.75rem)]">
           <div className="flex items-center gap-3">
             <div className="h-px w-12 bg-gradient-to-r from-transparent to-amber-500/40" />
             {/* Arabic must never carry uppercase or wide letter-spacing: both break
