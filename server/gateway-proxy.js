@@ -3,6 +3,32 @@ const { WebSocket, WebSocketServer } = require("ws");
 
 const DEFAULT_UPSTREAM_HANDSHAKE_TIMEOUT_MS = 10_000;
 
+/**
+ * Close events are logged with a fixed vocabulary only: UTC time, who closed, the numeric code,
+ * a category from this list and a random connection id. Never the raw reason text, addresses,
+ * tokens or payloads. This records the NEXT disconnect; it does not explain earlier ones.
+ */
+const CLOSE_CATEGORIES = {
+  "connect failed": ["proxy", "connect_failed"],
+  "client error": ["client", "client_socket_error"],
+  "client closed": ["client", "client_closed"],
+  "upstream closed": ["upstream", "upstream_closed"],
+  "frame too large": ["proxy", "frame_too_large"],
+  "rate limit exceeded": ["proxy", "rate_limited"],
+  "invalid json": ["proxy", "invalid_frame"],
+  "connect required": ["proxy", "protocol_order"],
+  "connect id required": ["proxy", "protocol_order"],
+  "upstream not ready": ["proxy", "upstream_not_ready"],
+};
+const logCloseEvent = (connectionId, code, reason) => {
+  try {
+    const [by, category] = CLOSE_CATEGORIES[String(reason)] || ["proxy", "other"];
+    console.log(
+      `[gateway-proxy] close at=${new Date().toISOString()} by=${by} code=${Number(code) || 0} category=${category} cid=${connectionId}`,
+    );
+  } catch {}
+};
+
 /** Maximum frame payload size (256 KB). */
 const MAX_FRAME_SIZE = 256 * 1024;
 
@@ -198,6 +224,7 @@ function createGatewayProxy(options) {
     let pendingConnectFrame = null;
     let pendingUpstreamSetupError = null;
     let closed = false;
+    const connectionId = Math.random().toString(36).slice(2, 10);
     const frameRateLimiter = createFrameRateLimiter();
     let upstreamHandshakeTimeoutId = null;
     let upstreamPingIntervalId = null;
@@ -206,6 +233,7 @@ function createGatewayProxy(options) {
     const closeBoth = (code, reason) => {
       if (closed) return;
       closed = true;
+      logCloseEvent(connectionId, code, reason);
       frameRateLimiter.destroy();
       if (upstreamHandshakeTimeoutId !== null) {
         clearTimeout(upstreamHandshakeTimeoutId);
