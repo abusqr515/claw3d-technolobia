@@ -94,6 +94,9 @@ const resampleInt16 = (input: Int16Array, from: number, to: number): Int16Array 
   return out;
 };
 
+const AR_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
+const arNum = (value: number | string): string => String(value).replace(/[0-9]/g, (d) => AR_DIGITS[Number(d)]);
+
 const LATIN = /[A-Za-z][A-Za-z0-9_.\-]*/g;
 const clean = (value: unknown): string => String(value ?? "").replace(LATIN, " ").replace(/\s+/g, " ").trim();
 
@@ -276,7 +279,7 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
         const rows = data.rows ?? [];
         if (rows.length === 0) return "مفيش طلبات معلّقة.";
         const first = clean(rows[0].summary) || "طلب بدون وصف";
-        return `فيه ${rows.length} طلب معلّق. الأول: ${first}.`;
+        return `فيه ${arNum(rows.length)} طلب معلّق. الأول: ${first}.`;
       }
       if (name === "decide_first") {
         const decision = String(args.decision ?? "").includes("رفض") ? "reject" : "approve";
@@ -327,7 +330,7 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
           } else if (value.includes("waiting") || value.includes("approval") || value.includes("pending")) waiting += 1;
         }
         const list = names.slice(0, 4).join("، ");
-        return `${running} شغال دلوقتي${list ? `: ${list}` : ""}، و${waiting} مستني موافقة.`;
+        return `${arNum(running)} شغال دلوقتي${list ? `: ${list}` : ""}، و${arNum(waiting)} مستني موافقة.`;
       }
       if (name === "open_page") {
         const page = String(args.page ?? "");
@@ -471,6 +474,18 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
           heardRef.current = "";
           replyRef.current = "";
           setStatus("listening");
+          const next = probeRef.current.shift();
+          if (next) {
+            const live = socketRef.current;
+            if (live && live.readyState === WebSocket.OPEN) {
+              live.send(
+                JSON.stringify({
+                  clientContent: { turns: [{ role: "user", parts: [{ text: next }] }], turnComplete: true },
+                }),
+              );
+              setProbeLines((prev) => [...prev, "س: " + next]);
+            }
+          }
         }
       };
 
