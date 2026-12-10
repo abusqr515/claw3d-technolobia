@@ -142,6 +142,16 @@ const TOOLS = [
     },
   },
   {
+    name: "ask_coordinator",
+    description:
+      "يسجّل سؤال للمنسق (المدير العام) لما المالك يسأل حاجة القرار فيها للمنسق أو محتاجة معلومة مش في المكتب، ويرجّع تأكيد إن السؤال اتسجل.",
+    parameters: {
+      type: "OBJECT",
+      properties: { question: { type: "STRING", description: "السؤال للمنسق" } },
+      required: ["question"],
+    },
+  },
+  {
     name: "open_page",
     description: "يفتح صفحة داخل المكتب: المستشار أو واتساب المكتب.",
     parameters: {
@@ -163,7 +173,7 @@ const buildSystem = (snapshot: string): string =>
     snapshot ? "بيانات المكتب دلوقتي:\n" + snapshot : "بيانات المكتب لسه ما وصلتش، استخدم الأدوات.",
   ].join("\n");
 
-const buildSnapshot = (state: unknown, needs: unknown): string => {
+const buildSnapshot = (state: unknown, needs: unknown, inbox: unknown = {}): string => {
   const agents = ((state as { agents?: Record<string, unknown>[] }).agents ?? []) as Record<string, unknown>[];
   const tasks = ((state as { tasks?: Record<string, unknown>[] }).tasks ?? []) as Record<string, unknown>[];
   const rows = ((needs as { rows?: Record<string, unknown>[] }).rows ?? []) as Record<string, unknown>[];
@@ -186,6 +196,12 @@ const buildSnapshot = (state: unknown, needs: unknown): string => {
     .map((row) => clean(row.summary) || "طلب بدون وصف")
     .filter((item) => item.length > 0);
   if (pending.length) parts.push("المعلّق: " + pending.join(" | "));
+  const coord = ((inbox as { answered?: Record<string, unknown>[] }).answered ?? []) as Record<string, unknown>[];
+  const answers = coord
+    .slice(0, 3)
+    .map((row) => `${clean(row.question)} ← ${clean(row.answer)}`)
+    .filter((item) => item.includes("←"));
+  if (answers.length) parts.push("ردود المنسق: " + answers.join(" | "));
   return parts.join("\n");
 };
 
@@ -374,6 +390,21 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
         const list = names.slice(0, 4).join("، ");
         return `${arNum(running)} شغال دلوقتي${list ? `: ${list}` : ""}، و${arNum(waiting)} مستني موافقة.`;
       }
+      if (name === "ask_coordinator") {
+        const question = clean(args.question);
+        if (!question) return "مفيش سؤال يتسجل.";
+        try {
+          const res = await fetch("/api/office/agent-question", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ question, session: "office-control-voice", asked_by: "engine" }),
+          });
+          if (!res.ok) return "السؤال مااتسجلش للمنسق.";
+          return "اتسجل سؤال للمنسق وهيرد.";
+        } catch {
+          return "السؤال مااتسجلش للمنسق.";
+        }
+      }
       if (name === "ask_engine") {
         const question = clean(args.question);
         if (!question) return "مفيش سؤال أوصل للمحرك.";
@@ -423,13 +454,15 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
     snapshotRef.current = "";
     try {
       try {
-        const [stateRes, needsRes] = await Promise.all([
+        const [stateRes, needsRes, inboxRes] = await Promise.all([
           fetch("/api/office/state", { cache: "no-store" }),
           fetch("/api/office/needs-you", { cache: "no-store" }),
+          fetch("/api/office/agent-inbox", { cache: "no-store" }),
         ]);
         const state = stateRes.ok ? await stateRes.json() : {};
         const needs = needsRes.ok ? await needsRes.json() : {};
-        snapshotRef.current = buildSnapshot(state, needs);
+        const inbox = inboxRes.ok ? await inboxRes.json() : {};
+        snapshotRef.current = buildSnapshot(state, needs, inbox);
       } catch {
         snapshotRef.current = "";
       }

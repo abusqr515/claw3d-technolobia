@@ -239,14 +239,16 @@ export default function OfficeControlPage() {
   const [title, setTitle] = useState("");
   const [sending, setSending] = useState(false);
   const [updated, setUpdated] = useState("");
+  const [coordOpen, setCoordOpen] = useState(0);
   const [clock, setClock] = useState("");
   const router = useRouter();
 
   const load = useCallback(async () => {
     try {
-      const [stateRes, approvalRes] = await Promise.all([
+      const [stateRes, approvalRes, inboxRes] = await Promise.all([
         fetch("/api/office/state", { cache: "no-store" }),
         fetch("/api/office/needs-you", { cache: "no-store" }),
+        fetch("/api/office/agent-inbox", { cache: "no-store" }),
       ]);
       if (stateRes.ok) {
         const data = (await stateRes.json()) as { agents?: AgentRow[]; tasks?: TaskRow[] };
@@ -257,6 +259,10 @@ export default function OfficeControlPage() {
       if (approvalRes.ok) {
         const data = (await approvalRes.json()) as { rows?: ApprovalRow[] };
         setRows(Array.isArray(data.rows) ? data.rows : []);
+      }
+      if (inboxRes.ok) {
+        const data = (await inboxRes.json()) as { count?: number };
+        setCoordOpen(typeof data.count === "number" ? data.count : 0);
       }
     } catch {
       /* keep the last good read instead of blanking the screen */
@@ -424,6 +430,13 @@ export default function OfficeControlPage() {
       {note ? (
         <p className="relative z-10 mt-3 rounded-lg border border-[#1f4a37] bg-[#07160f]/90 px-2 py-1 text-[11px] text-[#7fe0a3]">
           {note}
+        </p>
+      ) : null}
+
+      {coordOpen > 0 ? (
+        <p className="relative z-10 mt-3 flex items-center justify-between rounded-lg border border-[#3a4f7a] bg-[#0a1424]/90 px-2 py-1 text-[11px] text-[#9fc4f0]">
+          <span>سؤال مفتوح للمنسق</span>
+          <span className="hud-chip text-[10px]">{ar(coordOpen)}</span>
         </p>
       ) : null}
 

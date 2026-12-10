@@ -274,3 +274,127 @@ const readOfficeTable = async (table: string, limit: number): Promise<Record<str
 export const readAgentsState = (limit = 200) => readOfficeTable("agents_state", limit);
 
 export const readOfficeTasks = (limit = 200) => readOfficeTable("office_tasks", limit);
+
+/**
+ * أسئلة المحرك للمنسق وردود المنسق عليها.
+ *
+ * مفيش جدول جديد: كل سؤال وكل رد بيتسجلوا صفوف في agent_logs بنفس الشكل اللي
+ * السجل بيستخدمه، والربط بينهم بـ meta.question_id. الحالة محسوبة من وجود رد،
+ * مش مخزّنة، فمفيش تعارض لو اتنين كتبوا في نفس الوقت.
+ */
+export type CoordQuestion = {
+  id: string;
+  question: string;
+  session: string;
+  asked_by: string;
+  at: string;
+  status: "open" | "answered";
+  answer: string | null;
+  answered_by: string | null;
+  answered_at: string | null;
+};
+
+const coordRows = async (limit: number): Promise<Record<string, unknown>[]> => {
+  if (!isOfficeDbConfigured()) return [];
+  const url = `${officeDbBaseUrl()}/rest/v1/agent_logs?select=*&step=in.(coord_question,coord_answer)&order=created_at.desc&limit=${limit}`;
+  const res = await fetch(url, { headers: dbHeaders(), cache: "no-store" });
+  if (!res.ok) throw await readFailure("read coord thread", res);
+  const rows = (await res.json()) as unknown;
+  return Array.isArray(rows) ? (rows as Record<string, unknown>[]) : [];
+};
+
+export const readCoordThread = async (limit = 120): Promise<CoordQuestion[]> => {
+  const rows = await coordRows(limit);
+  const questions = new Map<string, CoordQuestion>();
+  const answers = new Map<string, { text: string; by: string; at: string }>();
+  for (const row of rows) {
+    const meta = (row.meta ?? {}) as Record<string, unknown>;
+    const id = String(meta.question_id ?? "").trim();
+    if (!id) continue;
+    const at = String(row.created_at ?? "");
+    if (String(row.step ?? "") === "coord_answer") {
+      if (!answers.has(id)) {
+        answers.set(id, { text: String(row.message ?? ""), by: String(meta.answered_by ?? "coordinator"), at });
+      }
+      continue;
+    }
+    if (questions.has(id)) continue;
+    questions.set(id, {
+      id,
+      question: String(row.message ?? ""),
+      session: String(meta.session ?? ""),
+      asked_by: String(meta.asked_by ?? "engine"),
+      at,
+      status: "open",
+      answer: null,
+      answered_by: null,
+      answered_at: null,
+    });
+  }
+  const out: CoordQuestion[] = [];
+  for (const item of questions.values()) {
+    const answer = answers.get(item.id);
+    out.push(
+      answer
+        ? { ...item, status: "answered", answer: answer.text, answered_by: answer.by, answered_at: answer.at }
+        : item,
+    );
+  }
+  return out.sort((a, b) => (a.at < b.at ? 1 : -1));
+};
+
+const coordId = () => `q_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+
+export const writeCoordQuestion = async (params: {
+  question: string;
+  session: string;
+  askedBy: string;
+}): Promise<{ id: string; at: string }> => {
+  if (!isOfficeDbConfigured()) throw new OfficeDbError("office_database_not_configured");
+  const id = coordId();
+  const at = new Date().toISOString();
+  const res = await fetch(`${officeDbBaseUrl()}/rest/v1/agent_logs`, {
+    method: "POST",
+    headers: dbHeaders({ Prefer: "return=minimal" }),
+    body: JSON.stringify([
+      {
+        agent_code: "COORD",
+        step: "coord_question",
+        message: params.question,
+        level: "info",
+        meta: { question_id: id, session: params.session, asked_by: params.askedBy, status: "open" },
+      },
+    ]),
+    cache: "no-store",
+  });
+  if (!res.ok) throw await readFailure("write coord question", res);
+  return { id, at };
+};
+
+export const writeCoordAnswer = async (params: {
+  id: string;
+  answer: string;
+  answeredBy: string;
+}): Promise<{ id: string; at: string }> => {
+  if (!isOfficeDbConfigured()) throw new OfficeDbError("office_database_not_configured");
+  const thread = await readCoordThread(400);
+  const target = thread.find((item) => item.id === params.id);
+  if (!target) throw new OfficeDbError("question_not_found", 404);
+  const at = new Date().toISOString();
+  const res = await fetch(`${officeDbBaseUrl()}/rest/v1/agent_logs`, {
+    method: "POST",
+    headers: dbHeaders({ Prefer: "return=minimal" }),
+    body: JSON.stringify([
+      {
+        agent_code: "COORD",
+        step: "coord_answer",
+        message: params.answer,
+        level: "info",
+        meta: { question_id: params.id, answered_by: params.answeredBy },
+      },
+    ]),
+    cache: "no-store",
+  });
+  if (!res.ok) throw await readFailure("write coord answer", res);
+  return { id: params.id, at };
+};
