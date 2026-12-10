@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import type {
   SummaryPreviewSnapshot,
   SummaryStatusSnapshot,
@@ -11,7 +12,33 @@ import {
 import { buildOfficePresenceSnapshotFromGateway } from "@/lib/office/gatewayPresence";
 import { NodeGatewayClient, buildAgentMainSessionKey } from "@/lib/gateway/nodeGatewayClient";
 import { loadStudioSettings } from "@/lib/studio/settings-store";
-import { resolveOfficePreference } from "@/lib/studio/settings";
+import { normalizeStudioSettings, resolveOfficePreference } from "@/lib/studio/settings";
+import {
+  isOfficeDbConfigured,
+  officeOwnerEmail,
+  readOfficeSettings,
+} from "@/lib/server/office-db";
+
+/**
+ * The office settings that actually drive presence live in the database for the
+ * signed-in owner; the on-disk file is only a fallback. Reading the file alone
+ * made the office look disconnected while the settings screen showed a live
+ * presence endpoint.
+ */
+const loadEffectiveStudioSettings = async () => {
+  try {
+    const jar = await cookies();
+    const fromCookie = jar.get("office_owner")?.value?.trim() ?? "";
+    const owner = fromCookie ? decodeURIComponent(fromCookie) : officeOwnerEmail();
+    if (isOfficeDbConfigured() && owner) {
+      const row = await readOfficeSettings(owner);
+      if (row) return normalizeStudioSettings(row.settings);
+    }
+  } catch {
+    // Fall through to the on-disk settings.
+  }
+  return loadStudioSettings();
+};
 
 export const runtime = "nodejs";
 
@@ -21,7 +48,7 @@ export async function GET(request: Request) {
     const source = url.searchParams.get("source")?.trim() || "local";
     const workspaceId = url.searchParams.get("workspaceId")?.trim() || "default";
     if (source === "remote" || source === "remote_gateway") {
-      const settings = loadStudioSettings();
+      const settings = await loadEffectiveStudioSettings();
       const gatewayUrl = settings.gateway?.url?.trim() || "";
       const officePreference = resolveOfficePreference(settings, gatewayUrl);
       if (
