@@ -1697,13 +1697,25 @@ export const resolveVoiceRepliesPreference = (
   return settings.voiceReplies[gatewayKey] ?? defaultStudioVoiceRepliesPreference();
 };
 
+/**
+ * Settings can hold exactly one office entry while the gateway URL is unset or
+ * has moved. Falling back to that single entry keeps the office (and the remote
+ * presence it points at) connected instead of silently reading as disabled.
+ */
+const resolveSingleOfficeEntry = <T,>(map: Record<string, T> | undefined): T | null => {
+  if (!map) return null;
+  const entries = Object.entries(map);
+  return entries.length === 1 ? entries[0][1] : null;
+};
+
 export const resolveOfficePreference = (
   settings: StudioSettings,
   gatewayUrl: string
 ): StudioOfficePreference => {
   const gatewayKey = normalizeGatewayKey(gatewayUrl);
-  if (!gatewayKey) return defaultStudioOfficePreference();
-  return settings.office[gatewayKey] ?? defaultStudioOfficePreference();
+  const direct = gatewayKey ? settings.office[gatewayKey] : undefined;
+  if (direct) return direct;
+  return resolveSingleOfficeEntry(settings.office) ?? defaultStudioOfficePreference();
 };
 
 export const resolveOfficePreferencePublic = (
@@ -1711,8 +1723,9 @@ export const resolveOfficePreferencePublic = (
   gatewayUrl: string
 ): StudioOfficePreferencePublic => {
   const gatewayKey = normalizeGatewayKey(gatewayUrl);
-  if (!gatewayKey) return defaultStudioOfficePreferencePublic();
-  return settings.office[gatewayKey] ?? defaultStudioOfficePreferencePublic();
+  const direct = gatewayKey ? settings.office[gatewayKey] : undefined;
+  if (direct) return direct;
+  return resolveSingleOfficeEntry(settings.office) ?? defaultStudioOfficePreferencePublic();
 };
 
 export const resolveStandupPreference = (

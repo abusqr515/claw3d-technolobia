@@ -60,52 +60,39 @@ function FramedPicture({
   );
 }
 
-function UsaFlagArt() {
+function EgyptFlagArt() {
   const flagWidth = 0.52;
   const flagHeight = 0.3;
-  const stripeHeight = flagHeight / 13;
-  const cantonWidth = flagWidth * 0.4;
-  const cantonHeight = stripeHeight * 7;
+  const bandHeight = flagHeight / 3;
 
   return (
     <>
-      {Array.from({ length: 13 }).map((_, index) => (
+      {["#ce1126", "#ffffff", "#000000"].map((color, index) => (
         <mesh
-          key={`usa-stripe-${index}`}
-          position={[0, flagHeight / 2 - stripeHeight / 2 - index * stripeHeight, 0]}
+          key={`egypt-band-${index}`}
+          position={[0, flagHeight / 2 - bandHeight / 2 - index * bandHeight, 0]}
         >
-          <planeGeometry args={[flagWidth, stripeHeight]} />
-          <meshBasicMaterial
-            color={index % 2 === 0 ? "#b22234" : "#ffffff"}
-            side={2}
-          />
+          <planeGeometry args={[flagWidth, bandHeight]} />
+          <meshBasicMaterial color={color} side={2} />
         </mesh>
       ))}
-      <mesh
-        position={[
-          -flagWidth / 2 + cantonWidth / 2,
-          flagHeight / 2 - cantonHeight / 2,
-          0.001,
-        ]}
-      >
-        <planeGeometry args={[cantonWidth, cantonHeight]} />
-        <meshBasicMaterial color="#3c3b6e" side={2} />
+      {/* Golden Eagle of Saladin, kept as a simple gold emblem at this size. */}
+      <mesh position={[0, 0, 0.001]}>
+        <circleGeometry args={[0.028, 24]} />
+        <meshBasicMaterial color="#c09300" side={2} />
       </mesh>
-      {Array.from({ length: 5 }).map((_, row) =>
-        Array.from({ length: 6 }).map((__, column) => (
-          <mesh
-            key={`usa-star-${row}-${column}`}
-            position={[
-              -flagWidth / 2 + 0.04 + column * 0.025,
-              flagHeight / 2 - 0.03 - row * 0.035,
-              0.002,
-            ]}
-          >
-            <circleGeometry args={[0.0045, 6]} />
-            <meshBasicMaterial color="#ffffff" side={2} />
-          </mesh>
-        )),
-      )}
+      <mesh position={[-0.028, 0.004, 0.001]} rotation={[0, 0, 0.35]}>
+        <planeGeometry args={[0.03, 0.016]} />
+        <meshBasicMaterial color="#c09300" side={2} />
+      </mesh>
+      <mesh position={[0.028, 0.004, 0.001]} rotation={[0, 0, -0.35]}>
+        <planeGeometry args={[0.03, 0.016]} />
+        <meshBasicMaterial color="#c09300" side={2} />
+      </mesh>
+      <mesh position={[0, -0.026, 0.001]}>
+        <planeGeometry args={[0.026, 0.012]} />
+        <meshBasicMaterial color="#c09300" side={2} />
+      </mesh>
     </>
   );
 }
@@ -714,7 +701,7 @@ export const WallPictures = memo(function WallPictures({
       <OfficeFlagPole
         position={localFlagPolePosition}
         rotY={0.32}
-        art={<UsaFlagArt />}
+        art={<EgyptFlagArt />}
       />
       {showRemoteOffice ? (
         <OfficeFlagPole

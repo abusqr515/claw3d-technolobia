@@ -1353,3 +1353,16 @@ textarea:focus::-webkit-scrollbar {
     transform: translateY(-1px);
   }
 }
+
+
+/* Owner rule: on phones every control is at least 44x44 with 8px of room. */
+@media (max-width: 767px) {
+  main button,
+  main [role="button"],
+  main a[role="button"],
+  main input,
+  main select {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
