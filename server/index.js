@@ -124,10 +124,15 @@ async function main() {
       res.end(JSON.stringify({ error: "method_not_allowed" }));
       return true;
     }
-    res.statusCode = 200;
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     res.setHeader("Cache-Control", "no-store");
-    res.end(JSON.stringify({ ok: true }));
+    if (!accessGate.enabled) {
+      res.statusCode = 503;
+      res.end(JSON.stringify({ ok: false, gate: "disabled" }));
+      return true;
+    }
+    res.statusCode = 200;
+    res.end(JSON.stringify({ ok: true, gate: "enabled" }));
     return true;
   };
 

@@ -121,8 +121,18 @@ function createAccessGate(options) {
     }
   };
 
+  const denyAll = (req, res) => {
+    logDenied(req, 503, "gate_token_missing");
+    res.statusCode = 503;
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.setHeader("Cache-Control", "no-store");
+    res.end(JSON.stringify({ error: "Access gate is not configured. Refusing all requests." }));
+    return true;
+  };
+
   const handleHttp = (req, res) => {
-    if (!enabled) return false;
+    // Fail closed: a deployment without a token must never serve anything.
+    if (!enabled) return denyAll(req, res);
 
     // One-time owner entry: /access?token=... sets the studio_access cookie and
     // redirects to the app, so the token never has to be typed into a form or
@@ -132,6 +142,12 @@ function createAccessGate(options) {
       entryUrl = new URL(String(req.url || "/"), "http://studio.local");
     } catch {
       entryUrl = null;
+    }
+    if (
+      entryUrl &&
+      (entryUrl.pathname === "/login" || entryUrl.pathname === "/api/access")
+    ) {
+      return false;
     }
     if (entryUrl && entryUrl.pathname === "/access" && (req.method === "GET" || req.method === "HEAD")) {
       const provided = String(entryUrl.searchParams.get("token") || "").trim();
@@ -165,6 +181,13 @@ function createAccessGate(options) {
     const auth = getAuthState(req);
     if (!auth.authorized) {
       const statusCode = auth.limited ? 429 : 401;
+      const acceptsHtml = String(req.headers?.accept || "").includes("text/html");
+      if (!auth.limited && acceptsHtml && !String(req.url || "/").startsWith("/api/")) {
+        res.statusCode = 302;
+        res.setHeader("Location", "/login");
+        res.end();
+        return true;
+      }
       if (String(req.method || "GET").toUpperCase() !== "GET" && String(req.method || "").toUpperCase() !== "HEAD") {
         logDenied(req, statusCode, auth.limited ? "rate_limited" : "no_studio_cookie");
       }
@@ -193,7 +216,7 @@ function createAccessGate(options) {
   };
 
   const allowUpgrade = (req) => {
-    if (!enabled) return true;
+    if (!enabled) return false;
     return getAuthState(req).authorized;
   };
 
