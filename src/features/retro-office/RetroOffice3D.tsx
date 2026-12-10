@@ -6051,7 +6051,7 @@ export function RetroOffice3D({
 
       {/* Title — top center overlay. */}
       {!immersiveOverlayActive ? (
-        <div className="absolute left-1/2 -translate-x-1/2 top-3 flex flex-col items-center gap-2 pointer-events-none select-none z-10 max-md:top-[calc(env(safe-area-inset-top,0px)+0.75rem)]">
+        <div className="absolute left-1/2 -translate-x-1/2 top-3 flex flex-col items-center gap-2 pointer-events-none select-none z-10 max-md:hidden">
           <div className="flex items-center gap-3">
             <div className="h-px w-12 bg-gradient-to-r from-transparent to-amber-500/40" />
             {/* Arabic must never carry uppercase or wide letter-spacing: both break
@@ -6069,9 +6069,9 @@ export function RetroOffice3D({
 
       {/* Agent roster — compact top summary with overflow panel. */}
       {!readOnly && !immersiveOverlayActive ? (
-        <div className="absolute top-10 left-1/2 z-20 -translate-x-1/2">
+        <div className="absolute top-10 left-1/2 z-20 -translate-x-1/2 max-md:top-[calc(env(safe-area-inset-top,0px)+7rem)]">
           <div className="flex items-center gap-2 rounded-full border border-amber-900/25 bg-[#1c1610]/92 px-2 py-2 shadow-lg backdrop-blur-sm">
-            <div className="flex items-center -space-x-1.5">
+            <div className="flex items-center -space-x-1.5 max-md:hidden">
               {compactRosterAgents.map((agent) => {
                 const status = agentStatusLookup[agent.id];
                 const isError = status?.isError ?? agent.status === "error";
@@ -6495,7 +6495,7 @@ export function RetroOffice3D({
         (() => {
           const followed = agents.find((a) => a.id === followAgentId);
           return (
-            <div className="absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-[#120e08]/90 backdrop-blur-sm border border-amber-700/40 rounded-full px-3 py-1 z-20 pointer-events-none select-none">
+            <div className="absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-[#120e08]/90 backdrop-blur-sm border border-amber-700/40 rounded-full px-3 py-1 z-20 max-md:hidden pointer-events-none select-none">
               <Camera size={10} className="text-amber-400" />
               <span className="text-[10px] font-bold text-amber-300 tracking-widest uppercase">
                 {followed?.name ?? "Agent"}
