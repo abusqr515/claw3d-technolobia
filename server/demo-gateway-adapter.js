@@ -5,6 +5,7 @@ const { randomUUID } = require("crypto");
 const { WebSocketServer } = require("ws");
 
 const ADAPTER_PORT = parseInt(process.env.DEMO_ADAPTER_PORT || "18789", 10);
+const ADAPTER_HOST = process.env.DEMO_ADAPTER_HOST || "127.0.0.1";
 const MAIN_KEY = "main";
 const MODELS = [{ id: "demo/mock-office", name: "Mock Office", provider: "demo" }];
 
@@ -508,7 +509,7 @@ function startAdapter() {
     ws.on("error", () => activeSendEventFns.delete(sendEventFn));
   });
 
-  httpServer.listen(ADAPTER_PORT, "127.0.0.1", () => {
+  httpServer.listen(ADAPTER_PORT, ADAPTER_HOST, () => {
     console.log(`[demo-gateway] Listening on ws://localhost:${ADAPTER_PORT}`);
     console.log("[demo-gateway] No OpenClaw or Hermes required.");
   });
