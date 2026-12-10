@@ -5074,7 +5074,7 @@ export function OfficeScreen({
                     handleOpenCompanyBuilder();
                   }}
                 >
-                  Build Company
+                  بناء شركة
                 </button>
                 <button
                   type="button"
