@@ -4647,8 +4647,23 @@ export function OfficeScreen({
   // socket retries by itself with backoff instead of showing the big card.
   const [hasConnectedOnce, setHasConnectedOnce] = useState(false);
   const reconnectAttemptRef = useRef(0);
+  // Snapshot the settings at the moment a connect is asked for: the adapter
+  // type can flip to "demo" after a successful connect, and a retry that used
+  // the flipped type would go out without device auth.
+  const pendingConnectRef = useRef<{
+    url: string;
+    adapter: typeof selectedAdapterType;
+    token: string;
+  } | null>(null);
   const connectRef = useRef(connect);
-  connectRef.current = connect;
+  connectRef.current = () => {
+    pendingConnectRef.current = {
+      url: gatewayUrl,
+      adapter: selectedAdapterType,
+      token,
+    };
+    return connect();
+  };
   // The connect that worked is the reference: a retry replays its exact
   // settings (url, adapter, token) instead of whatever state drifted since.
   const lastGoodConnectRef = useRef<{
@@ -4675,7 +4690,7 @@ export function OfficeScreen({
     const delay = Math.min(30000, 1000 * 2 ** reconnectAttemptRef.current);
     const id = window.setTimeout(() => {
       reconnectAttemptRef.current += 1;
-      const good = lastGoodConnectRef.current;
+      const good = lastGoodConnectRef.current ?? pendingConnectRef.current;
       if (!good) {
         void connectRef.current();
         return;
