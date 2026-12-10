@@ -248,7 +248,7 @@ export default function OfficeWhatsAppPage() {
                 void send();
               }
             }}
-            placeholder={brain ? `اكتب لـ${brain.name}` : "اكتب رسالة"}
+            placeholder={brain ? `اكتب رسالة إلى ${brain.name}` : "اكتب رسالة"}
             className="min-h-[44px] w-full bg-transparent text-[13px] text-[#e9edef] outline-none placeholder:text-[#8696a0]"
           />
         </div>
