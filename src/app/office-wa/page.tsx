@@ -231,7 +231,7 @@ export default function OfficeWhatsAppPage() {
       {notice ? (
         <p className="mx-2 mb-1 rounded-md bg-[#182229] px-2 py-1 text-center text-[11px] text-[#f5c66b]">{notice}</p>
       ) : null}
-      {!dbReady ? (
+      {data !== null && !dbReady ? (
         <p className="mx-2 mb-1 rounded-md bg-[#2a1010] px-2 py-1 text-center text-[11px] text-[#f0a3a3]">
           قاعدة المكتب غير موصولة، مفيش تخزين.
         </p>

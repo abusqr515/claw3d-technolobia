@@ -27,6 +27,10 @@ const headers = () => ({
   "Content-Type": "application/json",
 });
 
+/** كود آمن على باص المكتب: الجدول بيرفض أي كود مش من وكلاء المكتب. */
+const BUS_AGENT = "W01";
+const safeBusAgent = (code: string): string => (/^[A-Z][0-9]{2}$/.test(code) ? code : BUS_AGENT);
+
 export type WaMessage = {
   id: number;
   direction: "in" | "out";
@@ -102,8 +106,8 @@ export const appendWaMessage = async (params: {
     method: "POST",
     headers: { ...headers(), Prefer: "return=representation" },
     body: JSON.stringify({
-      from_agent: params.fromAgent,
-      to_agent: params.toAgent,
+      from_agent: safeBusAgent(params.fromAgent),
+      to_agent: safeBusAgent(params.toAgent),
       message_type: WA_TYPE,
       payload: {
         text,
@@ -184,7 +188,7 @@ export const readWaBrains = async (): Promise<WaBrain[]> => {
 /** تسجيل أمر المالك على باص المكتب للمساعد المختار (مسار حقيقي، مش رد مزيف). */
 export const handoffToOfficeBus = async (params: { code: string; text: string }) => {
   try {
-    const row = await insertOwnerCommand({ toAgent: params.code, text: params.text });
+    const row = await insertOwnerCommand({ toAgent: safeBusAgent(params.code), text: params.text });
     return { ok: true as const, id: row.id };
   } catch (error) {
     const detail = error instanceof OfficeDbError ? error.detail || error.message : "bus_unavailable";
