@@ -1,0 +1,120 @@
+import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
+
+import { requireStudioAuth } from "@/lib/server/studio-guard";
+import { loadStudioSettings, saveStudioSettings } from "@/lib/studio/settings-store";
+import { normalizeStudioSettings } from "@/lib/studio/settings";
+import {
+  isOfficeDbConfigured,
+  logOfficeWrite,
+  officeOwnerEmail,
+  readOfficeSettings,
+  writeOfficeSettings,
+} from "@/lib/server/office-db";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const NO_STORE = { "Cache-Control": "no-store" } as const;
+
+/** The owner identity comes from the login cookie, never from a query string or a body field. */
+const resolveSessionOwner = async (): Promise<string> => {
+  const jar = await cookies();
+  const fromCookie = jar.get("office_owner")?.value?.trim() ?? "";
+  if (fromCookie) return decodeURIComponent(fromCookie);
+  return "";
+};
+
+export async function GET(request: Request) {
+  const guard = requireStudioAuth(request);
+  if (guard) return guard;
+  const owner = await resolveSessionOwner();
+  const dbReady = isOfficeDbConfigured() && Boolean(owner);
+
+  if (!dbReady) {
+    const reason = !isOfficeDbConfigured()
+      ? "office_database_not_configured"
+      : "owner_identity_missing";
+    return NextResponse.json(
+      { source: "file", version: null, settings: loadStudioSettings(), warning: reason },
+      { headers: NO_STORE },
+    );
+  }
+
+  try {
+    const row = await readOfficeSettings(owner);
+    if (!row) {
+      return NextResponse.json(
+        { source: "database", version: 0, settings: loadStudioSettings(), saved: false },
+        { headers: NO_STORE },
+      );
+    }
+    return NextResponse.json(
+      { source: "database", version: row.version, settings: row.settings, saved: true },
+      { headers: NO_STORE },
+    );
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "read_failed";
+    console.warn(`[office-settings] falling back to file: ${message}`);
+    return NextResponse.json(
+      { source: "file", version: null, settings: loadStudioSettings(), warning: "read_failed" },
+      { headers: NO_STORE },
+    );
+  }
+}
+
+export async function PUT(request: Request) {
+  const guard = requireStudioAuth(request);
+  if (guard) return guard;
+
+  const owner = await resolveSessionOwner();
+  if (!owner) {
+    return NextResponse.json(
+      { error: "owner_identity_missing", source: "file" },
+      { status: 401, headers: NO_STORE },
+    );
+  }
+  if (!isOfficeDbConfigured()) {
+    return NextResponse.json(
+      { error: "office_database_not_configured", source: "file" },
+      { status: 503, headers: NO_STORE },
+    );
+  }
+
+  let body: { settings?: unknown; expected_version?: unknown };
+  try {
+    body = (await request.json()) as { settings?: unknown; expected_version?: unknown };
+  } catch {
+    return NextResponse.json({ error: "invalid_json" }, { status: 400, headers: NO_STORE });
+  }
+  const expectedVersion = Number(body.expected_version);
+  if (!Number.isInteger(expectedVersion) || expectedVersion < 0) {
+    return NextResponse.json({ error: "expected_version_required" }, { status: 400, headers: NO_STORE });
+  }
+  if (!body.settings || typeof body.settings !== "object") {
+    return NextResponse.json({ error: "settings_required" }, { status: 400, headers: NO_STORE });
+  }
+
+  const settings = normalizeStudioSettings(body.settings as never) as unknown as Record<string, unknown>;
+
+  const first = await writeOfficeSettings({ userEmail: owner, settings, expectedVersion });
+  if (!first.ok) {
+    return NextResponse.json(
+      { error: "version_mismatch", current_version: first.currentVersion },
+      { status: 409, headers: NO_STORE },
+    );
+  }
+
+  saveStudioSettings(settings as never);
+  const logged = await logOfficeWrite({
+    agentCode: "office-web",
+    step: "settings_write",
+    message: "owner settings saved",
+    meta: { user_email: owner, version: first.version },
+  });
+
+  return NextResponse.json(
+    { source: "database", version: first.version, logged },
+    { headers: NO_STORE },
+  );
+}

@@ -260,10 +260,18 @@ function createAccessGate(options) {
         rateLimiter.reset(ip);
         const secure = req.headers?.["x-forwarded-proto"] === "https" || Boolean(req.socket?.encrypted);
         res.statusCode = 302;
-        res.setHeader(
-          "Set-Cookie",
+        const cookies = [
           `${cookieName}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${secure ? "; Secure" : ""}`,
-        );
+        ];
+        // The owner identity is bound to a successful login, never to an env value on its own.
+        // Without it the settings API refuses writes (401) instead of guessing an owner.
+        const ownerEmail = String(process.env.OFFICE_OWNER_EMAIL || "").trim();
+        if (ownerEmail) {
+          cookies.push(
+            `office_owner=${encodeURIComponent(ownerEmail)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${secure ? "; Secure" : ""}`,
+          );
+        }
+        res.setHeader("Set-Cookie", cookies);
         res.setHeader("Location", "/office");
         res.setHeader("Cache-Control", "no-store");
         res.end();

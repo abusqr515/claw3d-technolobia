@@ -1,0 +1,135 @@
+/**
+ * The only module allowed to touch the office database.
+ *
+ * Server-only: SUPABASE_SERVICE_ROLE_KEY never leaves this process, never goes
+ * into a client component and never into a public route. The key may be the new
+ * `sb_secret_…` shape, so it is treated as an opaque string: sent as `apikey`
+ * and as `Bearer`, never decoded, never inspected for a `role` claim.
+ */
+const readEnv = (name: string) => String(process.env[name] ?? "").trim();
+
+export const officeDbBaseUrl = () => readEnv("SUPABASE_URL").replace(/\/+$/, "");
+export const officeDbKey = () => readEnv("SUPABASE_SERVICE_ROLE_KEY");
+export const isOfficeDbConfigured = () => Boolean(officeDbBaseUrl() && officeDbKey());
+
+export const officeOwnerEmail = () => readEnv("OFFICE_OWNER_EMAIL");
+
+const dbHeaders = (extra: Record<string, string> = {}) => ({
+  apikey: officeDbKey(),
+  Authorization: `Bearer ${officeDbKey()}`,
+  "Accept-Profile": "office",
+  "Content-Profile": "office",
+  "Content-Type": "application/json",
+  ...extra,
+});
+
+export type OfficeSettingsRow = {
+  settings: Record<string, unknown>;
+  version: number;
+};
+
+export class OfficeDbError extends Error {
+  status: number;
+  constructor(message: string, status = 0) {
+    super(message);
+    this.name = "OfficeDbError";
+    this.status = status;
+  }
+}
+
+export const readOfficeSettings = async (userEmail: string): Promise<OfficeSettingsRow | null> => {
+  const url = `${officeDbBaseUrl()}/rest/v1/office_settings?select=settings,version&user_email=eq.${encodeURIComponent(userEmail)}`;
+  const res = await fetch(url, { headers: dbHeaders(), cache: "no-store" });
+  if (!res.ok) {
+    throw new OfficeDbError(`read failed with status ${res.status}`, res.status);
+  }
+  const rows = (await res.json()) as Array<{ settings?: unknown; version?: unknown }>;
+  if (!Array.isArray(rows) || rows.length === 0) return null;
+  const settings = rows[0]?.settings;
+  return {
+    settings: settings && typeof settings === "object" ? (settings as Record<string, unknown>) : {},
+    version: Number(rows[0]?.version ?? 0),
+  };
+};
+
+export type OfficeWriteResult =
+  | { ok: true; version: number }
+  | { ok: false; conflict: true; currentVersion: number | null };
+
+/**
+ * Optimistic write: the update only lands when the stored version is still the
+ * one the caller read. Zero matching rows means someone else wrote first.
+ */
+export const writeOfficeSettings = async (params: {
+  userEmail: string;
+  settings: Record<string, unknown>;
+  expectedVersion: number;
+}): Promise<OfficeWriteResult> => {
+  const { userEmail, settings, expectedVersion } = params;
+  const nowIso = new Date().toISOString();
+
+  if (expectedVersion <= 0) {
+    const url = `${officeDbBaseUrl()}/rest/v1/office_settings`;
+    const res = await fetch(url, {
+      method: "POST",
+      headers: dbHeaders({ Prefer: "return=representation,resolution=ignore-duplicates" }),
+      body: JSON.stringify([{ user_email: userEmail, settings, version: 1, updated_at: nowIso }]),
+      cache: "no-store",
+    });
+    if (res.status === 409) {
+      const current = await readOfficeSettings(userEmail).catch(() => null);
+      return { ok: false, conflict: true, currentVersion: current?.version ?? null };
+    }
+    if (!res.ok) throw new OfficeDbError(`insert failed with status ${res.status}`, res.status);
+    const rows = (await res.json()) as Array<{ version?: unknown }>;
+    if (!Array.isArray(rows) || rows.length === 0) {
+      const current = await readOfficeSettings(userEmail).catch(() => null);
+      return { ok: false, conflict: true, currentVersion: current?.version ?? null };
+    }
+    return { ok: true, version: Number(rows[0]?.version ?? 1) };
+  }
+
+  const url = `${officeDbBaseUrl()}/rest/v1/office_settings?user_email=eq.${encodeURIComponent(userEmail)}&version=eq.${expectedVersion}`;
+  const res = await fetch(url, {
+    method: "PATCH",
+    headers: dbHeaders({ Prefer: "return=representation" }),
+    body: JSON.stringify({ settings, version: expectedVersion + 1, updated_at: nowIso }),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new OfficeDbError(`update failed with status ${res.status}`, res.status);
+  const rows = (await res.json()) as Array<{ version?: unknown }>;
+  if (!Array.isArray(rows) || rows.length === 0) {
+    const current = await readOfficeSettings(userEmail).catch(() => null);
+    return { ok: false, conflict: true, currentVersion: current?.version ?? null };
+  }
+  return { ok: true, version: Number(rows[0]?.version ?? expectedVersion + 1) };
+};
+
+/** Every successful settings write leaves one audit row. Failure here never blocks the write. */
+export const logOfficeWrite = async (params: {
+  agentCode: string;
+  step: string;
+  message: string;
+  meta?: Record<string, unknown>;
+}): Promise<boolean> => {
+  if (!isOfficeDbConfigured()) return false;
+  try {
+    const res = await fetch(`${officeDbBaseUrl()}/rest/v1/agent_logs`, {
+      method: "POST",
+      headers: dbHeaders({ Prefer: "return=minimal" }),
+      body: JSON.stringify([
+        {
+          agent_code: params.agentCode,
+          step: params.step,
+          message: params.message,
+          level: "info",
+          meta: params.meta ?? {},
+        },
+      ]),
+      cache: "no-store",
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+};
