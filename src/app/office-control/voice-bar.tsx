@@ -359,7 +359,16 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
       const data = (await res.json()) as { agents?: Record<string, unknown>[] };
       const wanted = clean(name).replace(/\s+/g, "");
       const upper = wanted.toUpperCase();
-      if (/^[WE][0-9]{2}$/.test(upper)) return upper;
+      // كود الكرسي أو كود الوكيل زي ما المالك قاله: A1 أو A01 أو W3.
+      const asCode = (value: string) =>
+        value.toUpperCase().replace(/^([A-Z])([0-9])$/, "$10$2").replace(/^([A-Z])([0-9]{3,})$/, "$1$2");
+      if (/^[A-Z][0-9]{1,2}$/.test(upper)) {
+        const wantedCode = asCode(upper);
+        for (const row of data.agents ?? []) {
+          const rowCode = asCode(String(row.agent_code ?? "").replace(/\s+/g, ""));
+          if (rowCode && rowCode === wantedCode) return String(row.agent_code ?? "").trim();
+        }
+      }
       let best = "";
       for (const row of data.agents ?? []) {
         const code = String(row.agent_code ?? "").replace(/\s+/g, "").toUpperCase();
@@ -414,9 +423,8 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
         );
         const title = clean(args.title);
         if (!agentName) {
-          const spoken = `${heardRef.current} ${title}`;
-          const hit = spoken.match(/\b([WE][0-9]{1,2})\b/i);
-          if (hit) agentName = hit[1].toUpperCase().padStart(3, "0").replace(/^([WE])0+/, "$1");
+          const hit = `${heardRef.current} ${title}`.match(/\b([A-Za-z][0-9]{1,2})\b/);
+          if (hit) agentName = hit[1].toUpperCase();
         }
         if (!agentName) {
           // المالك قال اسم الوكيل بالعربي: نلاقيه في كلامه هو.
