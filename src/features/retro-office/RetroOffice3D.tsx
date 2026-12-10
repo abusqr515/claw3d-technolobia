@@ -471,6 +471,9 @@ const DeskNamePlates = memo(function DeskNamePlates({
 });
 
 const DESK_CAMERA_TARGET: [number, number, number] = toWorld(273, 577);
+// A phone frames the same eight desks at a higher zoom, so it needs its own
+// centre to keep every name plate inside a 390px viewport.
+const DESK_CAMERA_TARGET_PHONE: [number, number, number] = toWorld(334, 527);
 
 const NOOP_FURNITURE_UID_HANDLER = () => {};
 const NOOP_FURNITURE_HANDLER = () => {};
@@ -2768,27 +2771,21 @@ export function RetroOffice3D({
       toWorld(LOCAL_OFFICE_CANVAS_WIDTH / 2, LOCAL_OFFICE_CANVAS_HEIGHT / 2),
     [],
   );
-  const CAM_POS = useMemo<[number, number, number]>(() => {
-    if (remoteOfficeEnabled)
-      return [
-        DESK_CAMERA_TARGET[0] + (DISTRICT_CAMERA_POSITION[0] - DISTRICT_CAMERA_TARGET[0]),
-        DESK_CAMERA_TARGET[1] + (DISTRICT_CAMERA_POSITION[1] - DISTRICT_CAMERA_TARGET[1]),
-        DESK_CAMERA_TARGET[2] + (DISTRICT_CAMERA_POSITION[2] - DISTRICT_CAMERA_TARGET[2]),
-      ] as [number, number, number];
-    return [
-      LOCAL_CAMERA_TARGET[0] +
-        (DISTRICT_CAMERA_POSITION[0] - DISTRICT_CAMERA_TARGET[0]),
-      LOCAL_CAMERA_TARGET[1] +
-        (DISTRICT_CAMERA_POSITION[1] - DISTRICT_CAMERA_TARGET[1]),
-      LOCAL_CAMERA_TARGET[2] +
-        (DISTRICT_CAMERA_POSITION[2] - DISTRICT_CAMERA_TARGET[2]),
-    ];
-  }, [LOCAL_CAMERA_TARGET, remoteOfficeEnabled]);
-  const cameraTarget = remoteOfficeEnabled
-    ? DESK_CAMERA_TARGET
-    : LOCAL_CAMERA_TARGET;
   // The owner opens the office on a phone: frame the eight desks across the whole width.
   const isPhoneScreen = typeof window !== "undefined" && window.innerWidth < 768;
+  const activeTarget = useMemo<[number, number, number]>(() => {
+    if (!remoteOfficeEnabled) return LOCAL_CAMERA_TARGET;
+    return isPhoneScreen ? DESK_CAMERA_TARGET_PHONE : DESK_CAMERA_TARGET;
+  }, [LOCAL_CAMERA_TARGET, isPhoneScreen, remoteOfficeEnabled]);
+  const CAM_POS = useMemo<[number, number, number]>(
+    () => [
+      activeTarget[0] + (DISTRICT_CAMERA_POSITION[0] - DISTRICT_CAMERA_TARGET[0]),
+      activeTarget[1] + (DISTRICT_CAMERA_POSITION[1] - DISTRICT_CAMERA_TARGET[1]),
+      activeTarget[2] + (DISTRICT_CAMERA_POSITION[2] - DISTRICT_CAMERA_TARGET[2]),
+    ],
+    [activeTarget]
+  );
+  const cameraTarget = activeTarget;
   const cameraZoom = remoteOfficeEnabled ? (isPhoneScreen ? 27 : DISTRICT_CAMERA_ZOOM + 8) : 56;
   const overviewPreset = useMemo(
     () => ({ pos: CAM_POS, target: cameraTarget, zoom: cameraZoom }),
