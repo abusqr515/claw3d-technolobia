@@ -684,9 +684,6 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
           const responses = [];
           for (const call of message.toolCall.functionCalls) {
             const toolName = String(call.name ?? "");
-            if (probeModeRef.current) {
-              setProbeLines((prev) => [...prev, "وسائط " + toolName + ": " + JSON.stringify(call.args ?? {})]);
-            }
             const result = await runTool(toolName, call.args ?? {});
             setSteps((prev) => [...prev.slice(-5), { label: TOOL_LABEL[toolName] ?? "خطوة", result, at: Date.now() }]);
             setProbeLines((prev) => [...prev, "أداة " + (TOOL_LABEL[toolName] ?? "خطوة") + ": " + result]);
