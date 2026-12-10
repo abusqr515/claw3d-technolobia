@@ -258,3 +258,19 @@ export const insertOwnerCommand = async (params: {
   }
   return rows[0];
 };
+
+/**
+ * Generic read of an office table. Returns rows as they are: the office schema
+ * owns the columns, so callers map defensively instead of assuming names.
+ */
+const readOfficeTable = async (table: string, limit: number): Promise<Record<string, unknown>[]> => {
+  const url = `${officeDbBaseUrl()}/rest/v1/${table}?select=*&limit=${limit}`;
+  const res = await fetch(url, { headers: dbHeaders(), cache: "no-store" });
+  if (!res.ok) throw await readFailure(`read ${table}`, res);
+  const rows = (await res.json()) as unknown;
+  return Array.isArray(rows) ? (rows as Record<string, unknown>[]) : [];
+};
+
+export const readAgentsState = (limit = 200) => readOfficeTable("agents_state", limit);
+
+export const readOfficeTasks = (limit = 200) => readOfficeTable("office_tasks", limit);
