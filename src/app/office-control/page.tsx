@@ -31,7 +31,13 @@ const ar = (value: string | number): string => String(value).replace(/[0-9]/g, (
 
 const LATIN = /[A-Za-z][A-Za-z0-9_.\-]*/g;
 const clean = (value: unknown, fallback = ""): string => {
-  const text = String(value ?? "").replace(LATIN, " ").replace(/\s+/g, " ").trim();
+  const text = String(value ?? "")
+    .replace(LATIN, " ")
+    .replace(/[()[\]{}<>«»]/g, " ")
+    .replace(/[·•|/\\]+/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s،,؛;:.\-]+|[\s،,؛;:.\-]+$/g, "")
+    .trim();
   return text || fallback;
 };
 
@@ -104,6 +110,7 @@ const HUD_CSS = `
 @keyframes hud-blink { 0%,100% { opacity: 1; } 50% { opacity: 0.25; } }
 .hud-section { color: #8fd0ff; text-shadow: 0 0 10px rgba(70,170,255,0.35); }
 .hud-tile {
+  position: relative;
   border: 1px solid rgba(80,170,235,0.22);
   border-radius: 12px;
   background: linear-gradient(180deg, rgba(12,32,52,0.75), rgba(6,16,28,0.72));
@@ -113,6 +120,7 @@ const HUD_CSS = `
 }
 .hud-figure { text-shadow: 0 0 16px currentColor; line-height: 1.15; }
 .hud-panel {
+  position: relative;
   border: 1px solid rgba(80,170,235,0.20);
   border-radius: 14px;
   background: linear-gradient(180deg, rgba(10,26,44,0.78), rgba(5,13,24,0.82));
@@ -150,7 +158,24 @@ const HUD_CSS = `
   position: relative;
   display: grid;
   place-items: center;
-  width: 168px; height: 168px;
+  width: 150px; height: 150px;
+}
+.hud-links {
+  position: relative; z-index: 9;
+  width: 100%; height: 32px; margin-top: -4px;
+  opacity: 0.6;
+}
+.hud-links path {
+  fill: none; stroke: rgba(90,190,255,0.35); stroke-width: 0.8;
+  stroke-dasharray: 4 5; animation: hud-flow 6s linear infinite;
+}
+.hud-links circle { fill: rgba(120,230,255,0.9); }
+@keyframes hud-flow { to { stroke-dashoffset: -54; } }
+.hud-panel::before, .hud-tile::before {
+  content: ""; position: absolute; inset: 4px; border-radius: 10px;
+  border-top: 1px solid rgba(120,220,255,0.16);
+  border-right: 1px solid rgba(120,220,255,0.09);
+  pointer-events: none;
 }
 .orb-core {
   width: 92px; height: 92px; border-radius: 999px;
@@ -386,6 +411,15 @@ export default function OfficeControlPage() {
           </div>
         ))}
       </section>
+
+      <svg className="hud-links" viewBox="0 0 390 40" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M195 0 L60 40" />
+        <path d="M195 0 L330 40" />
+        <path d="M195 0 L195 40" />
+        <circle cx="195" cy="37" r="1.8" />
+        <circle cx="60" cy="37" r="1.8" />
+        <circle cx="330" cy="37" r="1.8" />
+      </svg>
 
       {note ? (
         <p className="relative z-10 mt-3 rounded-lg border border-[#1f4a37] bg-[#07160f]/90 px-2 py-1 text-[11px] text-[#7fe0a3]">
