@@ -459,11 +459,10 @@ const DeskNamePlates = memo(function DeskNamePlates({
         <Html key={plate.key} position={[plate.x, 0.95, plate.z]} center zIndexRange={[5, 0]} style={{ pointerEvents: "none" }}>
           <div
             dir="rtl"
-            className="max-w-[92px] whitespace-nowrap rounded-md border border-amber-500/50 bg-[#120e08]/90 px-1 py-0 text-center text-[10px] font-bold leading-tight text-amber-100 shadow md:max-w-none md:whitespace-nowrap md:px-2 md:text-[11px]"
+            className="w-[74px] rounded-md border border-amber-500/50 bg-[#120e08]/90 px-1 py-0 text-center text-[9px] leading-[1.15] font-bold leading-tight text-amber-100 shadow md:w-auto md:whitespace-nowrap md:px-2 md:text-[11px]"
           >
             {plate.code ? <div className="text-amber-400 md:ml-1 md:inline">{plate.code}</div> : null}
-            <span className="md:hidden">{plate.name.split(" ")[0]}</span>
-            <span className="max-md:hidden">{plate.name}</span>
+            <span>{plate.name}</span>
           </div>
         </Html>
       ))}
@@ -471,7 +470,7 @@ const DeskNamePlates = memo(function DeskNamePlates({
   );
 });
 
-const DESK_CAMERA_TARGET: [number, number, number] = toWorld(244, 606);
+const DESK_CAMERA_TARGET: [number, number, number] = toWorld(273, 577);
 
 const NOOP_FURNITURE_UID_HANDLER = () => {};
 const NOOP_FURNITURE_HANDLER = () => {};
@@ -2790,7 +2789,7 @@ export function RetroOffice3D({
     : LOCAL_CAMERA_TARGET;
   // The owner opens the office on a phone: frame the eight desks across the whole width.
   const isPhoneScreen = typeof window !== "undefined" && window.innerWidth < 768;
-  const cameraZoom = remoteOfficeEnabled ? (isPhoneScreen ? 21 : DISTRICT_CAMERA_ZOOM + 8) : 56;
+  const cameraZoom = remoteOfficeEnabled ? (isPhoneScreen ? 27 : DISTRICT_CAMERA_ZOOM + 8) : 56;
   const overviewPreset = useMemo(
     () => ({ pos: CAM_POS, target: cameraTarget, zoom: cameraZoom }),
     [CAM_POS, cameraTarget, cameraZoom]
