@@ -6139,8 +6139,10 @@ export function RetroOffice3D({
               className="inline-flex items-center gap-2 rounded-full border border-amber-900/25 bg-black/20 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-amber-100 transition-colors hover:border-amber-500/35 hover:text-white"
             >
               <Users className="h-3.5 w-3.5" />
-              <span>{arNum(agents.length)}</span>
-              <span className="hidden sm:inline">وكيل</span>
+              <span>
+                {arNum(agents.length)}{" "}
+                {agents.length >= 3 && agents.length <= 10 ? "وكلاء" : "وكيل"}
+              </span>
             </button>
           </div>
 
@@ -6152,7 +6154,7 @@ export function RetroOffice3D({
                     طاقم المكتب
                   </div>
                   <div className="mt-1 text-sm font-semibold text-amber-100">
-                    Compact view for larger fleets.
+                    عرض مضغوط للفريق الكبير.
                   </div>
                 </div>
                 <button
