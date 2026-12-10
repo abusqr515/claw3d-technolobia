@@ -567,11 +567,7 @@ export default function OfficeControlPage() {
           ))}
           {roster.length === 0 ? <li className="px-2 py-3 text-center text-[11px] text-[#4f7fa8]">بيقرا…</li> : null}
         </ul>
-        {roster.length > 12 ? (
-          <p className="mt-1 text-[10px] text-[#4f7fa8]">
-            بيظهر {ar(12)} من {ar(roster.length)}
-          </p>
-        ) : null}
+
       </section>
 
       <section className="relative z-10 mt-4">

@@ -77,9 +77,39 @@ export async function POST(request: Request) {
       console.warn(`[office-agent-state] write failed: ${res.status} ${detail.slice(0, 160)}`);
       return NextResponse.json({ error: "write_failed" }, { status: 502, headers: NO_STORE });
     }
-    const rows = (await res.json()) as Array<Record<string, unknown>>;
+    let rows = (await res.json()) as Array<Record<string, unknown>>;
     if (!Array.isArray(rows) || rows.length === 0) {
-      return NextResponse.json({ error: "agent_not_found" }, { status: 404, headers: NO_STORE });
+      // الصف مش موجود: ينشأ ببياناته العربية لو الطلب جايب الاسم والدور.
+      const nameAr = String(record.name_ar ?? "").trim();
+      const roleAr = String(record.role_ar ?? "").trim();
+      if (!nameAr || !roleAr) {
+        return NextResponse.json({ error: "agent_not_found" }, { status: 404, headers: NO_STORE });
+      }
+      const insertRes = await fetch(`${officeDbBaseUrl()}/rest/v1/agents_state`, {
+        method: "POST",
+        headers: dbHeaders({ Prefer: "return=representation" }),
+        body: JSON.stringify([
+          {
+            agent_code: code,
+            agent_key: code,
+            name_ar: nameAr,
+            role_ar: roleAr,
+            status: String(record.status ?? "Idle").trim() || "Idle",
+            current_task: currentTask,
+            updated_at: new Date().toISOString(),
+          },
+        ]),
+        cache: "no-store",
+      });
+      if (!insertRes.ok) {
+        const detail = await insertRes.text().catch(() => "");
+        console.warn(`[office-agent-state] insert failed: ${insertRes.status} ${detail.slice(0, 160)}`);
+        return NextResponse.json({ error: "insert_failed" }, { status: 502, headers: NO_STORE });
+      }
+      rows = (await insertRes.json()) as Array<Record<string, unknown>>;
+      if (!Array.isArray(rows) || rows.length === 0) {
+        return NextResponse.json({ error: "insert_failed" }, { status: 502, headers: NO_STORE });
+      }
     }
     await logOfficeWrite({
       agentCode: code,
