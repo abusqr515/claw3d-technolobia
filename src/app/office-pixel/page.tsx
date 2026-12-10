@@ -128,7 +128,9 @@ const seriesLetter = (raw: string): string => {
 const codeFromRaw = (raw: string): string => {
   const match = raw.match(/^([A-Za-z]{0,2})[^0-9]*(\d{1,3})$/);
   if (!match) return "";
-  return `${seriesLetter(raw)}${toArabicDigits(match[2].padStart(2, "0"))}`;
+  const letter = seriesLetter(raw);
+  const digits = toArabicDigits(match[2].padStart(2, "0"));
+  return letter ? `${letter} ${digits}` : digits;
 };
 
 const rowCode = (row: Row): string => codeFromRaw(pick(row, ["agent_code", "agent_key", "agentCode", "code"]));
@@ -147,9 +149,13 @@ function Desk({
   return (
     <li className="relative flex flex-col gap-2 rounded-2xl border border-[#1d3b46] bg-[#071821] p-2.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="flex h-6 w-6 items-center justify-center rounded-md border border-[#24586a] bg-[#08242e] text-[10px] text-[#7ee7e0]">
-          {agent.code}
-        </span>
+        {agent.code ? (
+          <span className="flex h-6 min-w-6 items-center justify-center rounded-md border border-[#24586a] bg-[#08242e] px-1 text-[10px] text-[#7ee7e0]">
+            {agent.code}
+          </span>
+        ) : (
+          <span className="text-[10px] text-[#7ee7e0]">صوت</span>
+        )}
         <span className={`text-[10px] ${state.tone}`}>{state.label}</span>
       </div>
 
@@ -282,9 +288,18 @@ export default function OfficePixelPage() {
       if (label === "معلق") return 3;
       return 4;
     };
-    const all = [...fromState.filter((desk) => desk.code), ...fromPresence];
+    const advisor = {
+      code: "",
+      name: "المستشار",
+      role: "مستشار القرار · بيتكلم صوت مباشر",
+      state: "idle",
+      line: "",
+      progress: null as number | null,
+      liveHref: "/advisor-live" as string | undefined,
+    };
+    const all = [advisor, ...fromState.filter((desk) => desk.code), ...fromPresence];
     for (const desk of all) {
-      if (/مستشار/.test(desk.name) || /مستشار/.test(desk.role)) desk.liveHref = "/advisor-live";
+      if (!desk.liveHref && (/مستشار/.test(desk.name) || /مستشار/.test(desk.role))) desk.liveHref = "/advisor-live";
     }
     return all.sort((a, b) => weight(a.state) - weight(b.state) || a.code.localeCompare(b.code));
   }, [agents, stateRows]);
