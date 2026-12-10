@@ -963,6 +963,8 @@ export function OfficeScreen({
     useAgentStore();
   const [agentsLoaded, setAgentsLoaded] = useState(false);
   const [didAttemptGatewayConnect, setDidAttemptGatewayConnect] = useState(false);
+  // The owner can close the connect overlay and still use the rail: the scene is scenery, the rail is work.
+  const [gatewayOverlayDismissed, setGatewayOverlayDismissed] = useState(false);
   const [showDelayedGatewayLoadingOverlay, setShowDelayedGatewayLoadingOverlay] =
     useState(false);
   const [showDelayedGatewayConnectOverlay, setShowDelayedGatewayConnectOverlay] =
@@ -4723,12 +4725,13 @@ export function OfficeScreen({
         ((!didAttemptGatewayConnect && showDelayedGatewayLoadingOverlay) ||
           (status === "connecting" && showDelayedGatewayLoadingOverlay))));
   const showGatewayConnectOverlay =
-    connectPanelForced ||
+    !gatewayOverlayDismissed &&
+    (connectPanelForced ||
     (!hasConnectedOnce &&
       connectPromptReady &&
       status === "disconnected" &&
       !agentsLoaded &&
-      (shouldPromptForConnect || showDelayedGatewayConnectOverlay));
+      (shouldPromptForConnect || showDelayedGatewayConnectOverlay)));
 
   const runningCount = state.agents.filter(
     (agent) =>
@@ -4799,6 +4802,7 @@ export function OfficeScreen({
               onAdapterTypeChange={setSelectedAdapterType}
               onUseLocalDefaults={useLocalGatewayDefaults}
               onConnect={() => void connect()}
+              onDismiss={() => setGatewayOverlayDismissed(true)}
             />
           </div>
         </div>

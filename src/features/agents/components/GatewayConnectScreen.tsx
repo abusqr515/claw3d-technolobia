@@ -19,6 +19,7 @@ type GatewayConnectScreenProps = {
   onAdapterTypeChange: (value: StudioGatewayAdapterType) => void;
   onUseLocalDefaults: () => void;
   onConnect: () => void;
+  onDismiss?: () => void;
 };
 
 // أسماء عربية للمسارات الداخلية. القيم نفسها ما اتغيرتش، اللي اتغير هو اللي بيتعرض للمالك.
@@ -96,6 +97,7 @@ export const GatewayConnectScreen = ({
   onAdapterTypeChange,
   onUseLocalDefaults,
   onConnect,
+  onDismiss,
 }: GatewayConnectScreenProps) => {
   const [showToken, setShowToken] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -147,6 +149,16 @@ export const GatewayConnectScreen = ({
             <span className={`h-2.5 w-2.5 ${statusDotClass}`} />
           )}
           <p className="text-sm font-semibold text-foreground">{STATUS_SHORT[status]}</p>
+          {onDismiss ? (
+            <button
+              type="button"
+              onClick={onDismiss}
+              data-testid="office-connect-dismiss"
+              className="ms-auto rounded border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+            >
+              إغلاق
+            </button>
+          ) : null}
         </div>
       </div>
 
