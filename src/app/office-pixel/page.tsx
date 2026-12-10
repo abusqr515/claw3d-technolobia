@@ -106,10 +106,19 @@ const pickNumber = (row: Row | undefined, keys: string[]): number | null => {
   return null;
 };
 
-const rowCode = (row: Row, index: number): string => {
-  const raw = pick(row, ["agent_code", "agentCode", "code", "agent_id", "agentId", "id"]);
-  return codeOf(raw, index);
+const rowCode = (row: Row): string => {
+  const raw = pick(row, ["agent_code", "agent_key", "agentCode", "code", "agent_id", "agentId"]);
+  const digits = String(raw ?? "").replace(/[^0-9]/g, "");
+  return digits ? toArabicDigits(digits.padStart(2, "0")) : "";
 };
+
+/** بيشيل الأقواس الفاضية اللي بتفضل بعد ما نشيل كلمة أجنبية. */
+const tidy = (text: string): string =>
+  text
+    .replace(/\(\s*\)/g, " ")
+    .replace(/\[\s*\]/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
 
 function Desk({
   agent,
@@ -241,24 +250,27 @@ export default function OfficePixelPage() {
 
   const stateByCode = useMemo(() => {
     const map = new Map<string, Row>();
-    (stateRows ?? []).forEach((row, index) => map.set(rowCode(row, index), row));
+    (stateRows ?? []).forEach((row) => {
+      const code = rowCode(row);
+      if (code) map.set(code, row);
+    });
     return map;
   }, [stateRows]);
 
   const desks = useMemo(() => {
-    const fromState = (stateRows ?? []).map((row, index) => {
-      const code = rowCode(row, index);
+    const fromState = (stateRows ?? []).map((row) => {
+      const code = rowCode(row);
       const live = pick(row, ["current_task", "currentTask", "activity", "current_action", "task", "summary", "last_action"]);
       return {
         code,
-        name: arabicOnly(pick(row, ["name_ar", "name", "agent_name"])) || `موظف ${code}`,
-        role: arabicOnly(pick(row, ["role_ar", "role", "role_title"])),
+        name: tidy(arabicOnly(pick(row, ["name_ar", "name", "agent_name"]))) || "بدون اسم",
+        role: tidy(arabicOnly(pick(row, ["role_ar", "role", "role_title"]))),
         state: pick(row, ["status", "state", "agent_state"]),
         line: arabicOnly(live),
         progress: pickNumber(row, ["progress", "progress_pct", "percent", "completion"]),
       };
     });
-    const known = new Set(fromState.map((desk) => desk.code));
+    const known = new Set(fromState.map((desk) => desk.code).filter(Boolean));
     const fromPresence = (agents ?? [])
       .map((agent, index) => {
         const code = codeOf(agent.agentId, index);
@@ -286,7 +298,9 @@ export default function OfficePixelPage() {
   const approvalByCode = useMemo(() => {
     const map = new Map<string, ApprovalRow>();
     (approvals ?? []).forEach((row) => {
-      const code = codeOf(row.agent_code);
+      const digits = String(row.agent_code ?? "").replace(/[^0-9]/g, "");
+      if (!digits) return;
+      const code = toArabicDigits(digits.padStart(2, "0"));
       if (!map.has(code)) map.set(code, row);
     });
     return map;
@@ -399,10 +413,10 @@ export default function OfficePixelPage() {
             <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
               {desks.map((desk, index) => (
                 <Desk
-                  key={desk.code}
+                  key={`${desk.code || "بدون"}-${index}`}
                   agent={desk}
                   index={index}
-                  approval={approvalByCode.get(desk.code)}
+                  approval={desk.code ? approvalByCode.get(desk.code) : undefined}
                   onDecide={decide}
                   busy={busy !== null}
                 />
