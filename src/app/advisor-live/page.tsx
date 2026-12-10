@@ -33,14 +33,18 @@ const LATIN = /[A-Za-z][A-Za-z0-9_.\-]*/g;
 const arabicText = (text: string): string =>
   text ? text.replace(LATIN, " ").replace(/\s{2,}/g, " ").trim() : "";
 
-const fetchJson = async <T,>(path: string): Promise<T | null> => {
-  try {
-    const res = await fetch(path, { cache: "no-store" });
-    if (!res.ok) return null;
-    return (await res.json()) as T;
-  } catch {
-    return null;
+/** One retry: a deploy restart can fail a single read while the office is fine. */
+const fetchJson = async <T,>(path: string, attempts = 2): Promise<T | null> => {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      const res = await fetch(path, { cache: "no-store" });
+      if (res.ok) return (await res.json()) as T;
+    } catch {
+      /* retry once */
+    }
+    if (attempt < attempts - 1) await new Promise((resolve) => setTimeout(resolve, 500));
   }
+  return null;
 };
 
 const textOf = (row: OfficeRow, keys: string[]): string => {
@@ -180,19 +184,20 @@ export default function AdvisorLivePage() {
       display.push("الفريق غير موصول");
     }
 
-    const tasks = state?.tasks ?? [];
-    const openTasks = tasks
+    const taskRows = (state?.tasks ?? [])
       .map((task) => {
         const title = arabicText(textOf(task, ["title", "name", "summary", "task"]));
         const agent = arabicText(textOf(task, ["agent_code", "agent", "assignee", "owner"]));
         const taskState = arabicText(textOf(task, ["status", "state"]));
         return [title, agent, taskState].filter(Boolean).join(" — ");
       })
-      .filter(Boolean)
-      .slice(0, 12);
-    if (state?.available && openTasks.length > 0) {
-      lines.push(`المهام الحالية: ${openTasks.join("؛ ")}`);
-      display.push(`${toArabicDigits(openTasks.length)} مهمة`);
+      .filter((line) => line.length > 0);
+    if (state?.available && taskRows.length > 0) {
+      const listed = taskRows.slice(0, 12);
+      lines.push(
+        `المهام (${taskRows.length} مهمة، أول ${listed.length}): ${listed.join("؛ ")}`,
+      );
+      display.push(`${toArabicDigits(taskRows.length)} مهمة`);
     } else if (state?.available) {
       lines.push("مفيش مهام مسجّلة دلوقتي في جدول المهام.");
       display.push("صفر مهمة");
@@ -339,6 +344,7 @@ export default function AdvisorLivePage() {
     setErrorText("");
     setStatus("preparing");
     setTurns([]);
+    setElapsed(0);
     heardRef.current = "";
     replyRef.current = "";
     const isSelftest = new URLSearchParams(window.location.search).get("selftest") === "1";
