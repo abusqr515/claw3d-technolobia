@@ -143,7 +143,16 @@ const BRAIN_FALLBACK: WaBrain[] = [
   { id: "advisor", code: "ADVISOR", name: "المستشار", role: "يخطط ويوسع التفكير", kind: "advisor" },
 ];
 
+const ADVISOR_BRAIN: WaBrain = {
+  id: "advisor",
+  code: "ADVISOR",
+  name: "المستشار",
+  role: "يخطط ويوسع التفكير — بيرد من بوابة جيميناي",
+  kind: "advisor",
+};
+
 export const readWaBrains = async (): Promise<WaBrain[]> => {
+  const advisor = ADVISOR_BRAIN;
   try {
     const rows = await readAgentsState(200);
     const brains: WaBrain[] = [];
@@ -162,11 +171,14 @@ export const readWaBrains = async (): Promise<WaBrain[]> => {
         kind: /مستشار/.test(haystack) ? "advisor" : "office",
       });
     }
-    if (brains.length > 0) return brains.slice(0, 6);
+    if (brains.length > 0) {
+      // المستشار مش من موظفي المكتب، فهو بيتحط الأول لأنه المساعد اللي بيرد فعلاً.
+      return [advisor, ...brains.filter((brain) => brain.kind !== "advisor")].slice(0, 6);
+    }
   } catch {
     // القاعدة مش موصولة: بندرج على الحد الأدنى الحقيقي بدل ما نخترع أسماء.
   }
-  return BRAIN_FALLBACK;
+  return [advisor, ...BRAIN_FALLBACK];
 };
 
 /** تسجيل أمر المالك على باص المكتب للمساعد المختار (مسار حقيقي، مش رد مزيف). */
