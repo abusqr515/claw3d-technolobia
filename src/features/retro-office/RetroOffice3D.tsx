@@ -26,7 +26,7 @@ import {
   useState,
 } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Environment, OrbitControls } from "@react-three/drei";
+import { Environment, Html, OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import { SettingsPanel } from "@/features/office/components/panels/SettingsPanel";
 import { AtmImmersiveScreen } from "@/features/office/screens/AtmImmersiveScreen";
@@ -429,6 +429,46 @@ function CameraRig({ target }: { target: [number, number, number] }) {
   }, [camera, target]);
   return null;
 }
+
+
+/** A readable name plate over every occupied desk: the employee's name and code, never a product name. */
+const DeskNamePlates = memo(function DeskNamePlates({
+  deskItems,
+  agents,
+  assignedDeskIndexByAgentId,
+}: {
+  deskItems: FurnitureItem[];
+  agents: { id: string; name: string; subtitle?: string | null }[];
+  assignedDeskIndexByAgentId: Record<string, number>;
+}) {
+  const plates = useMemo(() => {
+    const out: { key: string; x: number; z: number; name: string; code: string }[] = [];
+    for (const agent of agents) {
+      const index = assignedDeskIndexByAgentId[agent.id];
+      const item = typeof index === "number" ? deskItems[index] : undefined;
+      if (!item) continue;
+      const [wx, , wz] = toWorld(item.x + 50, item.y + 28);
+      const code = (agent.subtitle ?? "").split("·")[0]?.trim() ?? "";
+      out.push({ key: agent.id, x: wx, z: wz, name: agent.name, code: /^E\d+$/.test(code) ? code : "" });
+    }
+    return out;
+  }, [agents, assignedDeskIndexByAgentId, deskItems]);
+  return (
+    <>
+      {plates.map((plate) => (
+        <Html key={plate.key} position={[plate.x, 0.95, plate.z]} center zIndexRange={[5, 0]} style={{ pointerEvents: "none" }}>
+          <div
+            dir="rtl"
+            className="whitespace-nowrap rounded-md border border-amber-500/50 bg-[#120e08]/90 px-2 py-0.5 text-center text-[11px] font-bold leading-tight text-amber-100 shadow"
+          >
+            {plate.code ? <span className="ml-1 text-amber-400">{plate.code}</span> : null}
+            <span>{plate.name}</span>
+          </div>
+        </Html>
+      ))}
+    </>
+  );
+});
 
 const NOOP_FURNITURE_UID_HANDLER = () => {};
 const NOOP_FURNITURE_HANDLER = () => {};
@@ -5413,6 +5453,11 @@ export function RetroOffice3D({
 
             {/* Floor + walls — always visible, no async loading. */}
             <SceneFloorAndWalls showRemoteOffice={remoteOfficeEnabled} />
+            <DeskNamePlates
+              deskItems={deskItems}
+              agents={agents}
+              assignedDeskIndexByAgentId={assignedDeskIndexByAgentId}
+            />
 
             {/* Wall pictures — procedural, no async loading. */}
             <SceneWallPictures showRemoteOffice={remoteOfficeEnabled} />
@@ -7121,7 +7166,7 @@ export function RetroOffice3D({
               title={remoteOfficeStatusText}
               className="flex h-7 items-center justify-center gap-1 rounded-md border border-white/15 bg-[#120e08]/92 px-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-white/75 transition-all backdrop-blur-sm hover:border-cyan-400/45 hover:text-cyan-100"
             >
-              <span className="max-md:hidden">{remoteOfficeLabel}</span>
+              <span className="max-md:hidden">{/[A-Za-z]/.test(remoteOfficeLabel) ? "المكتب البعيد" : remoteOfficeLabel}</span>
             </button>
           ) : null}
           {onAddAgent ? (

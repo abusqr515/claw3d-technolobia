@@ -97,7 +97,7 @@ function EgyptFlagArt() {
   );
 }
 
-function BrazilFlagArt() {
+export function BrazilFlagArtUnused() {
   return (
     <>
       <mesh position={[0, 0, 0]}>
@@ -707,7 +707,7 @@ export const WallPictures = memo(function WallPictures({
         <OfficeFlagPole
           position={remoteFlagPolePosition}
           rotY={0.32}
-          art={<BrazilFlagArt />}
+          art={<EgyptFlagArt />}
         />
       ) : null}
 

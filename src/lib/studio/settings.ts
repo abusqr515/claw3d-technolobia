@@ -544,7 +544,7 @@ const normalizeTaskBoardPreference = (
 };
 
 const DEFAULT_OFFICE_TITLE = "مقر تكنولوبيا";
-const DEFAULT_REMOTE_OFFICE_LABEL = "Remote Office";
+const DEFAULT_REMOTE_OFFICE_LABEL = "المكتب البعيد";
 const DEFAULT_REMOTE_OFFICE_SOURCE_KIND = "presence_endpoint" as const;
 
 const normalizeOfficeTitle = (
