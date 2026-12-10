@@ -269,6 +269,15 @@ function createAccessGate(options) {
     // Fail closed: a deployment without a token must never serve anything.
     if (!enabled) return denyAll(req, res);
 
+    // جسر المكتب بيتكلم مع السيرفر نفسه على 127.0.0.1 من غير بروكسي، وده مش
+    // طلب خارجي: بنسمحه عشان يسحب أوامر المحرك وينفذها على القاعدة.
+    const remoteAddress = String((req.socket && req.socket.remoteAddress) || "");
+    const behindProxy = Boolean(req.headers && req.headers["x-forwarded-for"]);
+    const isLoopback =
+      !behindProxy &&
+      (remoteAddress === "127.0.0.1" || remoteAddress === "::1" || remoteAddress === "::ffff:127.0.0.1");
+    if (isLoopback) return false;
+
     // One-time owner entry: /access?token=... sets the studio_access cookie and
     // redirects to the app, so the token never has to be typed into a form or
     // kept in the address bar afterwards.
