@@ -4675,15 +4675,13 @@ export function OfficeScreen({
     if (status === "connected") {
       setHasConnectedOnce(true);
       reconnectAttemptRef.current = 0;
-      if (gatewayUrl.trim()) {
-        lastGoodConnectRef.current = {
-          url: gatewayUrl,
-          adapter: selectedAdapterType,
-          token,
-        };
+      // Keep the profile of the connect that actually worked: the settings
+      // captured when it was requested, not the state it drifted into.
+      if (pendingConnectRef.current) {
+        lastGoodConnectRef.current = pendingConnectRef.current;
       }
     }
-  }, [status, gatewayUrl, selectedAdapterType, token]);
+  }, [status]);
   useEffect(() => {
     if (!hasConnectedOnce || status !== "disconnected") return;
     if (!gatewayUrl.trim()) return;
