@@ -470,7 +470,7 @@ const DeskNamePlates = memo(function DeskNamePlates({
   );
 });
 
-const DESK_CAMERA_TARGET: [number, number, number] = toWorld(195, 655);
+const DESK_CAMERA_TARGET: [number, number, number] = toWorld(244, 606);
 
 const NOOP_FURNITURE_UID_HANDLER = () => {};
 const NOOP_FURNITURE_HANDLER = () => {};
