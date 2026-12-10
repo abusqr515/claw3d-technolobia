@@ -55,21 +55,21 @@ export const ConnectStep = ({
       <div className="space-y-3">
         <label className="flex flex-col gap-1.5">
           <span className="text-[11px] font-medium text-white/80">
-            Gateway URL
+            رابط المحرك
           </span>
           <input
             className="h-9 rounded-md border border-white/10 bg-white/5 px-3 font-mono text-sm text-white outline-none placeholder:text-white/30 focus:border-amber-400/50"
             type="text"
             value={gatewayUrl}
             onChange={(e) => onGatewayUrlChange(e.target.value)}
-            placeholder="ws://localhost:18789 or wss://your-host"
+            placeholder="wss://اسم-الخدمة"
             spellCheck={false}
           />
         </label>
 
         <label className="flex flex-col gap-1.5">
           <span className="text-[11px] font-medium text-white/80">
-            Gateway Token
+            توكن المحرك
           </span>
           <div className="relative">
             <input
@@ -77,14 +77,14 @@ export const ConnectStep = ({
               type={showToken ? "text" : "password"}
               value={token}
               onChange={(e) => onTokenChange(e.target.value)}
-              placeholder="your-gateway-token"
+              placeholder="توكن المحرك"
               spellCheck={false}
             />
             <button
               type="button"
               className="absolute inset-y-0 right-1 my-auto flex h-7 w-7 items-center justify-center rounded text-white/50 hover:text-white"
               onClick={() => setShowToken((prev) => !prev)}
-              aria-label={showToken ? "Hide token" : "Show token"}
+              aria-label={showToken ? "إخفاء التوكن" : "إظهار التوكن"}
             >
               {showToken ? (
                 <EyeOff className="h-3.5 w-3.5" />
@@ -104,12 +104,12 @@ export const ConnectStep = ({
           {connecting ? (
             <>
               <RunningAvatarLoader size={16} trackWidth={32} inline />
-              Connecting…
+              جارٍ التوصيل…
             </>
           ) : (
             <>
               <Wifi className="h-3.5 w-3.5" />
-              Connect
+              توصيل
             </>
           )}
         </button>
@@ -123,16 +123,12 @@ export const ConnectStep = ({
 
       <div className="space-y-1.5 text-[11px] text-white/40">
         <p>
-          <strong className="text-white/60">Local?</strong> Use{" "}
-          <code className="text-white/50">ws://localhost:18789</code>
+          <strong className="text-white/60">محلي؟</strong> استخدم{" "}
+          <code className="text-white/50" dir="ltr">ws://localhost:18789</code>
         </p>
         <p>
-          <strong className="text-white/60">Tailscale?</strong> Use{" "}
-          <code className="text-white/50">wss://your-host.ts.net</code>
-        </p>
-        <p>
-          <strong className="text-white/60">SSH tunnel?</strong> Forward port
-          18789 first, then use localhost.
+          <strong className="text-white/60">على السيرفر؟</strong> استخدم{" "}
+          <code className="text-white/50" dir="ltr">wss://اسم-الخدمة</code>
         </p>
       </div>
     </div>

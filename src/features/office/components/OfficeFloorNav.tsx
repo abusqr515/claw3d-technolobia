@@ -26,6 +26,7 @@ type OfficeFloorNavProps = {
 const ROSTER_STATUS_LABEL: Record<string, string> = {
   idle: "خامل",
   loading: "جارٍ التحميل",
+  loaded: "جاهز",
   ready: "جاهز",
   error: "خطأ",
   disconnected: "غير متصل",
