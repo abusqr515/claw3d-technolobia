@@ -4705,8 +4705,8 @@ export function OfficeScreen({
         </div>
       ) : null}
       {showGatewayConnectOverlay ? (
-        <div className="pointer-events-auto absolute inset-0 z-[250] flex items-start justify-center overflow-y-auto bg-[#120a05]/88 px-3 py-4 sm:px-4 sm:py-10">
-          <div className="w-full max-w-[860px] rounded-2xl border border-amber-900/55 bg-[#120a05]/98 p-3 shadow-2xl">
+        <div className="pointer-events-auto absolute inset-0 z-[250] flex items-end justify-center overflow-y-auto bg-[#120a05]/88 px-3 pb-3 pt-16 sm:items-center sm:px-4 sm:py-10">
+          <div className="max-h-[78vh] w-full max-w-[860px] overflow-y-auto rounded-2xl border border-amber-900/55 bg-[#120a05]/98 p-3 shadow-2xl">
             <GatewayConnectScreen
               gatewayUrl={gatewayUrl}
               token={token}
