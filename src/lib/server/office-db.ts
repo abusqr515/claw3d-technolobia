@@ -158,9 +158,13 @@ export type OfficeApprovalRow = {
   summary: string | null;
 };
 
-/** Pending owner decisions, read straight from the office view that already filters test rows out. */
+/**
+ * Pending owner decisions. Reads the table rather than the v_needs_you view because the
+ * view carries no grant for the API role, and applies the view's own filter here:
+ * status Pending and meta.is_test not true.
+ */
 export const readPendingApprovals = async (limit = 100): Promise<OfficeApprovalRow[]> => {
-  const url = `${officeDbBaseUrl()}/rest/v1/v_needs_you?select=id,task_id,agent_code,action_type,status,created_at,summary&order=created_at.desc&limit=${limit}`;
+  const url = `${officeDbBaseUrl()}/rest/v1/approval_requests?select=id,task_id,agent_code,action_type,status,created_at,summary&status=eq.Pending&or=(meta.is.null,meta->>is_test.neq.true)&order=created_at.desc&limit=${limit}`;
   const res = await fetch(url, { headers: dbHeaders(), cache: "no-store" });
   if (!res.ok) throw await readFailure("read pending approvals", res);
   const rows = (await res.json()) as OfficeApprovalRow[];
