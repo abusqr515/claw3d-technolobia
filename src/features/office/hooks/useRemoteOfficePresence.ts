@@ -268,9 +268,30 @@ export const useRemoteOfficePresence = ({
     };
   }, [active, normalizedGatewayUrl, pollIntervalMs, presenceUrl, requestUrl, sourceKind]);
 
+  // The desks and the people at them come from stored data; a live connection only changes
+  // their state. Keep the last good roster so a dropped connection never empties the office.
+  const CACHE_KEY = "technolobia-office-roster-v1";
+  useEffect(() => {
+    if (!snapshot || snapshot.agents.length === 0) return;
+    try {
+      window.localStorage.setItem(CACHE_KEY, JSON.stringify(snapshot));
+    } catch {
+      // Storage can be full or blocked; the live roster still shows.
+    }
+  }, [snapshot]);
+  const cachedSnapshot = useMemo(() => {
+    if (snapshot || !active || typeof window === "undefined") return null;
+    try {
+      const raw = window.localStorage.getItem(CACHE_KEY);
+      return raw ? (JSON.parse(raw) as OfficePresenceSnapshot) : null;
+    } catch {
+      return null;
+    }
+  }, [active, snapshot]);
+
   return {
     error: active ? error : null,
     loaded: active ? loaded : false,
-    snapshot: active ? snapshot : null,
+    snapshot: active ? (snapshot ?? (error ? cachedSnapshot : null)) : null,
   };
 };
