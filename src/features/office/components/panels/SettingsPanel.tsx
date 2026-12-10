@@ -98,7 +98,7 @@ export function SettingsPanel({
       <div className="rounded-lg border border-cyan-500/10 bg-black/20 px-4 py-3">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <div className="text-[11px] font-medium text-white">Studio title</div>
+            <div className="text-[11px] font-medium text-white">عنوان الاستوديو</div>
             <div className="mt-1 text-[10px] text-white/75">
               Customize the banner shown at the top of the office.
             </div>
@@ -123,7 +123,7 @@ export function SettingsPanel({
       <div className="mt-3 rounded-lg border border-cyan-500/10 bg-black/20 px-4 py-3">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <div className="text-[11px] font-medium text-white">Gateway</div>
+            <div className="text-[11px] font-medium text-white">البوابة</div>
             <div className="mt-1 text-[10px] text-white/75">
               Switch the active backend and update its saved endpoint details.
             </div>
@@ -200,7 +200,7 @@ export function SettingsPanel({
           <span className="font-mono">
             Active backend: {activeAdapterType}
           </span>
-          <span>Each backend keeps its own saved URL and token.</span>
+          <span>كل بوابة بتحفظ رابطها ومفتاحها لوحدها.</span>
         </div>
         <div className="mt-3 flex items-center justify-between gap-3">
           <div className="text-[10px] text-white/60">
@@ -229,7 +229,7 @@ export function SettingsPanel({
       <div className="mt-3 rounded-lg border border-cyan-500/10 bg-black/20 px-4 py-3">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <div className="text-[11px] font-medium text-white">Remote office</div>
+            <div className="text-[11px] font-medium text-white">مكتب بعيد</div>
             <div className="mt-1 text-[10px] text-white/75">
               Attach a second read-only office from either another Claw3D or a remote OpenClaw gateway.
             </div>
@@ -243,7 +243,7 @@ export function SettingsPanel({
             <button
               type="button"
               role="switch"
-              aria-label="Remote office"
+              aria-label="مكتب بعيد"
               aria-checked={remoteOfficeEnabled}
               className={`ui-switch self-center ${remoteOfficeEnabled ? "ui-switch--on" : ""}`}
               onClick={() => onRemoteOfficeEnabledChange(!remoteOfficeEnabled)}
@@ -251,7 +251,7 @@ export function SettingsPanel({
               <span className="ui-switch-thumb" />
             </button>
             <div className="flex flex-col">
-              <span className="text-[11px] font-medium text-white">Show second office</span>
+              <span className="text-[11px] font-medium text-white">إظهار المكتب التاني</span>
               <span className="text-[10px] text-white/80">
                 Remote agents stay visible but non-interactive.
               </span>
@@ -275,8 +275,8 @@ export function SettingsPanel({
               }
               className="w-full rounded-md border border-cyan-500/10 bg-black/25 px-3 py-2 text-[11px] text-cyan-100 outline-none transition-colors focus:border-cyan-400/30"
             >
-              <option value="presence_endpoint">Remote Claw3D presence endpoint</option>
-              <option value="openclaw_gateway">Remote OpenClaw gateway</option>
+              <option value="presence_endpoint">رابط حضور المكتب البعيد</option>
+              <option value="openclaw_gateway">بوابة الوكيل البعيد</option>
             </select>
             <div className="mt-1 text-[10px] text-white/50">
               Use a presence endpoint when the other machine runs Claw3D. Use gateway mode when the other machine only runs OpenClaw.
@@ -412,7 +412,7 @@ export function SettingsPanel({
       <div className="mt-3 rounded-lg border border-cyan-500/10 bg-black/20 px-4 py-3">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <div className="text-[11px] font-medium text-white">Onboarding</div>
+            <div className="text-[11px] font-medium text-white">البداية</div>
             <div className="mt-1 text-[10px] text-white/75">
               Re-open the onboarding wizard to test the new-user flow.
             </div>
@@ -431,7 +431,7 @@ export function SettingsPanel({
           <button
             type="button"
             role="switch"
-            aria-label="Voice replies"
+            aria-label="ردود صوتية"
             aria-checked={voiceRepliesEnabled}
             className={`ui-switch self-center ${voiceRepliesEnabled ? "ui-switch--on" : ""}`}
             onClick={() => onVoiceRepliesToggle(!voiceRepliesEnabled)}
@@ -440,7 +440,7 @@ export function SettingsPanel({
             <span className="ui-switch-thumb" />
           </button>
           <div className="flex flex-col">
-            <span className="text-[11px] font-medium text-white">Voice replies</span>
+            <span className="text-[11px] font-medium text-white">ردود صوتية</span>
             <span className="text-[10px] text-white/80">
               Play finalized assistant replies with a natural voice.
             </span>
@@ -451,7 +451,7 @@ export function SettingsPanel({
         </span>
       </div>
       <div className="mt-3 rounded-lg border border-cyan-500/10 bg-black/20 px-4 py-3">
-        <div className="text-[11px] font-medium text-white">Voice</div>
+        <div className="text-[11px] font-medium text-white">الصوت</div>
         <div className="mt-1 text-[10px] text-white/75">
           Choose the voice used for spoken agent replies.
         </div>
@@ -483,7 +483,7 @@ export function SettingsPanel({
       <div className="mt-3 rounded-lg border border-cyan-500/10 bg-black/20 px-4 py-3">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <div className="text-[11px] font-medium text-white">Speed</div>
+            <div className="text-[11px] font-medium text-white">السرعة</div>
             <div className="mt-1 text-[10px] text-white/75">
               Adjust how fast the selected voice speaks.
             </div>
@@ -505,8 +505,8 @@ export function SettingsPanel({
           className="mt-3 h-2 w-full cursor-pointer appearance-none rounded-full bg-cyan-500/15 accent-cyan-400"
         />
         <div className="mt-1 flex items-center justify-between text-[10px] text-white/45">
-          <span>Slower</span>
-          <span>Faster</span>
+          <span>أبطأ</span>
+          <span>أسرع</span>
         </div>
       </div>
     </div>

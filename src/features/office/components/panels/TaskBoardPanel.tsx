@@ -39,8 +39,8 @@ export function TaskBoardPanel({
 }) {
   return (
     <TaskBoardView
-      title="Kanban"
-      subtitle="Manual tasks, inferred requests, and scheduled playbooks."
+      title="لوحة المهام"
+      subtitle="مهام يدوية وطلبات مستنتجة وأدلة مجدولة."
       agents={agents}
       cardsByStatus={cardsByStatus}
       selectedCard={selectedCard}

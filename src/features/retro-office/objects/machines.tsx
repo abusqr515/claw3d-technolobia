@@ -80,8 +80,8 @@ export function AtmMachineModel({
           anchorX="center"
           anchorY="middle"
         >
-          ATM
-        </Text>
+              {""}
+            </Text>
 
         <group position={[0, 0.6, depthWorld * 0.35]}>
           <mesh receiveShadow>
@@ -109,8 +109,8 @@ export function AtmMachineModel({
             anchorX="center"
             anchorY="middle"
           >
-            WELCOME
-          </Text>
+              {""}
+            </Text>
           <Text
             position={[0, 0.06, depthWorld * 0.25 + 0.05]}
             rotation={[-0.2, 0, 0]}
@@ -119,8 +119,8 @@ export function AtmMachineModel({
             anchorX="center"
             anchorY="middle"
           >
-            INSERT CARD
-          </Text>
+              {""}
+            </Text>
           <mesh
             position={[-widthWorld * 0.42, 0.1, depthWorld * 0.25 + 0.05]}
             rotation={[0, 0.2, 0]}
@@ -262,8 +262,8 @@ export function PhoneBoothModel({
           anchorX="center"
           anchorY="middle"
         >
-          PHONE
-        </Text>
+              {""}
+            </Text>
 
         {/* Back Wall */}
         <mesh position={[0, 1.1, -depthWorld / 2 + 0.025]} castShadow receiveShadow>
@@ -438,8 +438,8 @@ export function SmsBoothModel({
           anchorX="center"
           anchorY="middle"
         >
-          SMS
-        </Text>
+              {""}
+            </Text>
         <mesh position={[0, 0.8, -depthWorld / 2 + 0.025]} castShadow receiveShadow>
           <boxGeometry args={[widthWorld, 1.5, 0.05]} />
           <meshStandardMaterial color="#0f172a" roughness={0.6} />
@@ -720,8 +720,8 @@ export function ServerTerminalModel({
           anchorX="center"
           anchorY="middle"
         >
-          GITHUB
-        </Text>
+              {""}
+            </Text>
         <Text
           position={[0, 0.4, depthWorld * 0.45]}
           rotation={[-0.18, 0, 0]}
@@ -730,8 +730,8 @@ export function ServerTerminalModel({
           anchorX="center"
           anchorY="middle"
         >
-          REVIEW STATION
-        </Text>
+              {""}
+            </Text>
         <mesh position={[0, 0.11, depthWorld * 0.42]}>
           <boxGeometry args={[widthWorld * 0.66, 0.06, 0.12]} />
           <meshStandardMaterial color="#1e293b" roughness={0.6} metalness={0.14} />
@@ -824,8 +824,8 @@ export function QaTerminalModel({
           anchorX="center"
           anchorY="middle"
         >
-          QA LAB
-        </Text>
+              {""}
+            </Text>
         <Text
           position={[0, 0.66, 0]}
           fontSize={0.014}
@@ -833,8 +833,8 @@ export function QaTerminalModel({
           anchorX="center"
           anchorY="middle"
         >
-          TEST CONSOLE
-        </Text>
+              {""}
+            </Text>
         <mesh position={[0, 0.16, depthWorld * 0.4]}>
           <boxGeometry args={[widthWorld * 0.78, 0.07, 0.15]} />
           <meshStandardMaterial color="#241237" roughness={0.48} metalness={0.22} />
@@ -975,8 +975,8 @@ export function DeviceRackModel({
           anchorX="center"
           anchorY="middle"
         >
-          DEVICES
-        </Text>
+              {""}
+            </Text>
       </group>
     </group>
   );
@@ -1077,8 +1077,8 @@ export function TestBenchModel({
           anchorX="center"
           anchorY="middle"
         >
-          TEST BENCH
-        </Text>
+              {""}
+            </Text>
       </group>
     </group>
   );
@@ -2087,9 +2087,9 @@ export function ArtRackModel({
           />
         </mesh>
         {[
-          { y: 0.18, tone: "#38bdf8", label: "A1" },
-          { y: 0.48, tone: "#f59e0b", label: "B2" },
-          { y: 0.78, tone: "#fb7185", label: "C3" },
+          { y: 0.18, tone: "#38bdf8", label: "١" },
+          { y: 0.48, tone: "#f59e0b", label: "٢" },
+          { y: 0.78, tone: "#fb7185", label: "٣" },
         ].map((shelf) => (
           <group key={shelf.label} position={[0, shelf.y, depthWorld / 2 + 0.012]}>
             <mesh>

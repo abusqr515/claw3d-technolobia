@@ -28,7 +28,7 @@ const PLAYBOOK_TEMPLATES: TemplateDefinition[] = [
   {
     id: "daily-briefing",
     name: "Daily Morning Briefing",
-    description: "Every day at 9am. Summarize priorities, blockers, and what changed overnight.",
+    description: "كل يوم ٩ الصبح. لخّص الأولويات والمعوقات اللي اتغيرت بالليل.",
     buildInput: (agent, customName) => ({
       name: customName || "Daily Morning Briefing",
       agentId: agent.agentId,
@@ -48,7 +48,7 @@ const PLAYBOOK_TEMPLATES: TemplateDefinition[] = [
   {
     id: "nightly-code-review",
     name: "Nightly Code Review Digest",
-    description: "Every night at midnight. Review the day and summarize risky changes or regressions.",
+    description: "كل ليلة ١٢. راجع اليوم ولخّص التغييرات الخطرة أو أي تراجع.",
     buildInput: (agent, customName) => ({
       name: customName || "Nightly Code Review Digest",
       agentId: agent.agentId,
@@ -68,7 +68,7 @@ const PLAYBOOK_TEMPLATES: TemplateDefinition[] = [
   {
     id: "hourly-health-check",
     name: "Hourly Health Check",
-    description: "Every 60 minutes. Report runtime health, failures, and anything that needs intervention.",
+    description: "كل ٦٠ دقيقة. قول حالة التشغيل والإخفاقات وأي حاجة محتاجة تدخل.",
     buildInput: (agent, customName) => ({
       name: customName || "Hourly Health Check",
       agentId: agent.agentId,
@@ -88,7 +88,7 @@ const PLAYBOOK_TEMPLATES: TemplateDefinition[] = [
   {
     id: "weekly-progress-report",
     name: "Weekly Progress Report",
-    description: "Every Monday at 8am. Roll up wins, unfinished work, and next steps.",
+    description: "كل اتنين ٨ الصبح. جمّع اللي نجح والشغل الناقص والخطوة الجاية.",
     buildInput: (agent, customName) => ({
       name: customName || "Weekly Progress Report",
       agentId: agent.agentId,
@@ -108,7 +108,7 @@ const PLAYBOOK_TEMPLATES: TemplateDefinition[] = [
   {
     id: "continuous-monitor",
     name: "Continuous Monitor",
-    description: "Every 15 minutes. Watch for drift, silent failures, or anything unusual.",
+    description: "كل ١٥ دقيقة. راقب الانحراف والإخفاقات الصامتة وأي حاجة غريبة.",
     buildInput: (agent, customName) => ({
       name: customName || "Continuous Monitor",
       agentId: agent.agentId,
@@ -425,9 +425,9 @@ export function PlaybooksPanel({
           </div>
           <div className="mt-3 space-y-2">
             {loading ? (
-              <div className="font-mono text-[11px] text-white/40">Loading scheduled jobs.</div>
+              <div className="font-mono text-[11px] text-white/40">جاري تحميل المهام المجدولة.</div>
             ) : jobs.length === 0 ? (
-              <div className="font-mono text-[11px] text-white/35">No active playbooks yet.</div>
+              <div className="font-mono text-[11px] text-white/35">مفيش أدلة نشطة لسه.</div>
             ) : (
               jobs.map((job) => {
                 const agentName = agentById.get(job.agentId ?? "")?.name || job.agentId || "Unknown";
@@ -653,7 +653,7 @@ export function PlaybooksPanel({
                     onChange={(event) => setStandupAgentId(event.target.value)}
                     className="rounded border border-white/10 bg-black/50 px-2 py-2 font-mono text-[11px] text-white/80 outline-none"
                   >
-                    <option value="">Select an agent</option>
+                    <option value="">اختار وكيل</option>
                     {agents.map((agent) => (
                       <option key={agent.agentId} value={agent.agentId}>
                         {agent.name || agent.agentId}
@@ -774,7 +774,7 @@ export function PlaybooksPanel({
                           onChange={(event) => setSelectedAgentId(event.target.value)}
                           className="rounded border border-white/10 bg-black/50 px-2 py-2 font-mono text-[11px] text-white/80 outline-none"
                         >
-                          <option value="">Select an agent</option>
+                          <option value="">اختار وكيل</option>
                           {agents.map((agent) => (
                             <option key={agent.agentId} value={agent.agentId}>
                               {agent.name || agent.agentId}

@@ -178,8 +178,8 @@ export function AnalyticsPanel({
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
         <div className="grid grid-cols-2 gap-2">
-          <DatePickerField label="Start" value={startDate} onChange={setStartDate} />
-          <DatePickerField label="End" value={endDate} onChange={setEndDate} />
+          <DatePickerField label="من" value={startDate} onChange={setStartDate} />
+          <DatePickerField label="إلى" value={endDate} onChange={setEndDate} />
         </div>
 
         <div className="mt-2 flex items-center justify-between gap-2">
@@ -219,22 +219,22 @@ export function AnalyticsPanel({
 
         <div className="mt-4 grid grid-cols-2 gap-2">
           <StatCard
-            label="Total Spend"
+            label="إجمالي المصروف"
             value={formatCurrency(usage.totals.totalCost)}
             hint="Selected range."
           />
           <StatCard
-            label="Total Tokens"
+            label="إجمالي الوحدات"
             value={formatNumber(usage.totals.totalTokens)}
             hint="Input + output + cache."
           />
           <StatCard
-            label="Success Rate"
+            label="نسبة النجاح"
             value={formatPercent(performance.fleet.successRate)}
             hint="Completed runs only."
           />
           <StatCard
-            label="Avg Runtime"
+            label="متوسط زمن التشغيل"
             value={formatDuration(performance.fleet.avgRuntimeMs)}
             hint="Session-local run history."
           />
@@ -246,43 +246,43 @@ export function AnalyticsPanel({
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <label className="flex flex-col gap-1">
-              <span className="font-mono text-[10px] text-white/35">Daily USD</span>
+              <span className="font-mono text-[10px] text-white/35">الحد اليومي (دولار)</span>
               <input
                 value={formatBudgetInput(budgets.dailySpendLimitUsd)}
                 onChange={(event) =>
                   updateBudget("dailySpendLimitUsd", parseBudgetInput(event.target.value))
                 }
-                placeholder="No limit"
+                placeholder="بلا حد"
                 inputMode="decimal"
                 className="rounded border border-white/10 bg-black/50 px-2 py-2 font-mono text-[11px] text-white/80 outline-none placeholder:text-white/20"
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="font-mono text-[10px] text-white/35">Monthly USD</span>
+              <span className="font-mono text-[10px] text-white/35">الحد الشهري (دولار)</span>
               <input
                 value={formatBudgetInput(budgets.monthlySpendLimitUsd)}
                 onChange={(event) =>
                   updateBudget("monthlySpendLimitUsd", parseBudgetInput(event.target.value))
                 }
-                placeholder="No limit"
+                placeholder="بلا حد"
                 inputMode="decimal"
                 className="rounded border border-white/10 bg-black/50 px-2 py-2 font-mono text-[11px] text-white/80 outline-none placeholder:text-white/20"
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="font-mono text-[10px] text-white/35">Per-agent USD</span>
+              <span className="font-mono text-[10px] text-white/35">حد كل وكيل (دولار)</span>
               <input
                 value={formatBudgetInput(budgets.perAgentSoftLimitUsd)}
                 onChange={(event) =>
                   updateBudget("perAgentSoftLimitUsd", parseBudgetInput(event.target.value))
                 }
-                placeholder="Soft limit"
+                placeholder="حد مرن"
                 inputMode="decimal"
                 className="rounded border border-white/10 bg-black/50 px-2 py-2 font-mono text-[11px] text-white/80 outline-none placeholder:text-white/20"
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="font-mono text-[10px] text-white/35">Alert threshold %</span>
+              <span className="font-mono text-[10px] text-white/35">نسبة التنبيه ٪</span>
               <input
                 value={String(budgets.alertThresholdPct)}
                 onChange={(event) =>
@@ -303,7 +303,7 @@ export function AnalyticsPanel({
             Daily Cost
           </div>
           {usage.loading ? (
-            <div className="mt-3 font-mono text-[11px] text-white/40">Loading usage data.</div>
+            <div className="mt-3 font-mono text-[11px] text-white/40">جاري تحميل بيانات الاستهلاك.</div>
           ) : usage.costDaily.length === 0 ? (
             <div className="mt-3 font-mono text-[11px] text-white/35">
               No cost data in the selected range.
@@ -365,7 +365,7 @@ export function AnalyticsPanel({
               </button>
             ))}
             {usage.aggregates.byAgent.length === 0 ? (
-              <div className="font-mono text-[11px] text-white/35">No agent spend data yet.</div>
+              <div className="font-mono text-[11px] text-white/35">لا توجد بيانات مصروف للوكلاء بعد.</div>
             ) : null}
           </div>
         </div>
@@ -389,7 +389,7 @@ export function AnalyticsPanel({
               </div>
             ))}
             {usage.aggregates.byModel.length === 0 ? (
-              <div className="font-mono text-[11px] text-white/35">No model usage data yet.</div>
+              <div className="font-mono text-[11px] text-white/35">لا توجد بيانات استخدام للنماذج بعد.</div>
             ) : null}
           </div>
         </div>
@@ -400,22 +400,22 @@ export function AnalyticsPanel({
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <StatCard
-              label="Approvals"
+              label="الموافقات"
               value={formatNumber(approvalMetrics.totals.requestedCount)}
               hint="Session-local approval requests."
             />
             <StatCard
-              label="Intervention Rate"
+              label="نسبة التدخل"
               value={formatPercent(performance.fleet.interventionRate)}
               hint="Approvals per observed run."
             />
             <StatCard
-              label="Tool Calls"
+              label="نداءات الأدوات"
               value={formatNumber(performance.fleet.totalToolCalls)}
               hint="Current transcript state."
             />
             <StatCard
-              label="Completed Runs"
+              label="تشغيلات مكتملة"
               value={formatNumber(performance.fleet.completedRuns)}
               hint="In-memory office run log."
             />

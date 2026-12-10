@@ -125,7 +125,7 @@ export function TaskBoardView({
           <details className="mt-2 rounded border border-amber-400/20 bg-amber-400/5 px-3 py-2 font-mono text-[11px] text-amber-50">
             <summary className="cursor-pointer list-none select-none">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] uppercase tracking-[0.14em] text-amber-100/75">
-                <span>Capture debug</span>
+                <span>تشخيص الالتقاط</span>
                 <span>Status: {taskCaptureDebug.lastStatus}</span>
                 <span>Visible cards: {taskCaptureDebug.visibleCardCount}</span>
                 <span>Tracked cards: {taskCaptureDebug.totalCardCount}</span>
@@ -241,9 +241,9 @@ export function TaskBoardView({
                             </div>
                           ) : null}
                           <div className="mt-3 flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-white/38">
-                            <span>{card.assignedAgentId ?? "Unassigned"}</span>
-                            {card.runId ? <span>Run linked.</span> : null}
-                            {card.playbookJobId ? <span>Playbook linked.</span> : null}
+                            <span>{card.assignedAgentId ?? "غير مسند"}</span>
+                            {card.runId ? <span>مرتبط بتشغيل.</span> : null}
+                            {card.playbookJobId ? <span>مرتبط بدليل.</span> : null}
                           </div>
                           <div className="mt-2 font-mono text-[10px] text-white/32">
                             {formatRelativeTime(card.lastActivityAt ?? card.updatedAt)}
@@ -332,7 +332,7 @@ export function TaskBoardView({
                   }
                   className="rounded border border-white/10 bg-black/40 px-3 py-2 text-sm text-white outline-none"
                 >
-                  <option value="">Unassigned</option>
+                  <option value="">غير مسند</option>
                   {agents.map((agent) => (
                     <option key={agent.agentId} value={agent.agentId}>
                       {agent.name || agent.agentId}
@@ -352,7 +352,7 @@ export function TaskBoardView({
                   }
                   className="rounded border border-white/10 bg-black/40 px-3 py-2 text-sm text-white outline-none"
                 >
-                  <option value="">No linked run</option>
+                  <option value="">مفيش تشغيل مرتبط</option>
                   {activeRuns.map((run) => (
                     <option key={run.runId} value={run.runId}>
                       {run.label}
@@ -374,7 +374,7 @@ export function TaskBoardView({
                   }
                   className="rounded border border-white/10 bg-black/40 px-3 py-2 text-sm text-white outline-none"
                 >
-                  <option value="">No linked playbook</option>
+                  <option value="">مفيش دليل مرتبط</option>
                   {cronJobs.map((job) => (
                     <option key={job.id} value={job.id}>
                       {job.name}

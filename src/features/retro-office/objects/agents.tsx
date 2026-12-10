@@ -670,10 +670,6 @@ export const AgentModel = memo(function AgentModel({
         : "#8dc4ff"
     : "transparent";
   const speechBubbleBorderInset = activeSpeechBubble ? 0.03 : 0;
-  const nameplateText = name ? formatAgentNameplateText(name) : "";
-  const subtitleText = typeof subtitle === "string" ? subtitle.trim() : "";
-  const nameplateFontSize =
-    nameplateText.length > 9 ? 0.118 : nameplateText.length > 7 ? 0.13 : 0.144;
 
   return (
     <group
@@ -1099,46 +1095,6 @@ export const AgentModel = memo(function AgentModel({
           depthWrite={false}
         />
       </mesh>
-      {!activeSpeechBubble && nameplateText ? (
-        <Billboard position={[0, 1.05, 0]}>
-          <mesh position={[0, 0, -0.001]}>
-            <planeGeometry args={[0.82, subtitleText ? 0.34 : 0.24]} />
-            <meshBasicMaterial color="#080c14" transparent opacity={0.9} />
-          </mesh>
-          <mesh position={[-0.392, 0, 0]}>
-            <planeGeometry args={[0.028, subtitleText ? 0.34 : 0.24]} />
-            <meshBasicMaterial color={color} />
-          </mesh>
-          <mesh position={[0.355, subtitleText ? 0.05 : 0, 0]}>
-            <circleGeometry args={[0.052, 14]} />
-            <meshBasicMaterial ref={statusDotMatRef} color="#ef4444" />
-          </mesh>
-          <Text
-            position={[-0.02, subtitleText ? 0.05 : 0, 0.001]}
-            fontSize={nameplateFontSize}
-            color="#e8dfc0"
-            anchorX="center"
-            anchorY="middle"
-            maxWidth={0.68}
-            font={undefined}
-          >
-            {nameplateText}
-          </Text>
-          {subtitleText ? (
-            <Text
-              position={[-0.02, -0.085, 0.001]}
-              fontSize={0.082}
-              color="#8ab4ff"
-              anchorX="center"
-              anchorY="middle"
-              maxWidth={0.68}
-              font={undefined}
-            >
-              {subtitleText}
-            </Text>
-          ) : null}
-        </Billboard>
-      ) : null}
       <group ref={awayBubbleRef} visible={false}>
         <Billboard position={[0, 1.3, 0]}>
           <mesh position={[0, 0, -0.001]}>
@@ -1152,7 +1108,7 @@ export const AgentModel = memo(function AgentModel({
             anchorX="center"
             anchorY="middle"
           >
-            z z z
+            ···
           </Text>
         </Billboard>
       </group>
@@ -1236,7 +1192,7 @@ export const AgentModel = memo(function AgentModel({
               material-depthTest={false}
               material-depthWrite={false}
             >
-              click for full chat
+              ···
             </Text>
           ) : null}
         </Billboard>

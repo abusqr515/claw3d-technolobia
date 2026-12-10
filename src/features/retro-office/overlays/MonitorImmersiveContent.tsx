@@ -437,7 +437,7 @@ export function MonitorImmersiveContent({
                       >
                         <div className="mb-2 text-[10px] uppercase tracking-[0.22em] text-white/28">
                           {entry.kind}
-                          {entry.live ? " · live" : ""}
+                          {entry.live ? " · مباشر" : ""}
                         </div>
                         <div className="whitespace-pre-wrap break-words font-mono text-[12px] leading-5 text-white/76">
                           {entry.text}

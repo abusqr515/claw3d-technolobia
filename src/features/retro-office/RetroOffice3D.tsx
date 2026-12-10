@@ -6549,10 +6549,10 @@ export function RetroOffice3D({
             <div className="absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-[#120e08]/90 backdrop-blur-sm border border-amber-700/40 rounded-full px-3 py-1 z-20 max-md:hidden pointer-events-none select-none">
               <Camera size={10} className="text-amber-400" />
               <span className="text-[10px] font-bold text-amber-300 tracking-widest uppercase">
-                {followed?.name ?? "Agent"}
+                {followed?.name ?? "الوكيل"}
               </span>
               <span className="text-[9px] text-amber-600/60">
-                · click 📷 to exit
+                · اضغط 📷 للخروج
               </span>
             </div>
           );
@@ -7016,7 +7016,7 @@ export function RetroOffice3D({
                   resolveItemTypeKey(selectedItem).replaceAll("_", " ")}
               </div>
               <div className="mt-1 text-[10px] text-amber-500/55">
-                rot {Math.round(selectedItem.facing ?? 0)} deg · lift{" "}
+                دوران {Math.round(selectedItem.facing ?? 0)} درجة · ارتفاع{" "}
                 {(selectedItem.elevation ?? 0).toFixed(2)}
               </div>
             </div>

@@ -58,8 +58,8 @@ export function SmsBoothImmersiveScreen({
             </div>
             <div className="mt-8 rounded-[28px] border border-sky-300/16 bg-slate-900/90 p-6">
               <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.24em] text-sky-200/60">
-                <span>Typing from booth</span>
-                <span>iPhone relay</span>
+                <span>كتابة من الكشك</span>
+                <span>ترحيل الرسائل</span>
               </div>
               <div className="mt-5 rounded-[24px] border border-slate-700 bg-slate-950/80 px-5 py-4 text-base leading-7 text-sky-50">
                 {messageBody || "Waiting for the first characters."}
@@ -83,7 +83,7 @@ export function SmsBoothImmersiveScreen({
               <div className="absolute left-1/2 top-3 h-1.5 w-28 -translate-x-1/2 rounded-full bg-slate-700" />
               <div className="relative flex h-full flex-col overflow-hidden rounded-[34px] border border-sky-300/12 bg-[linear-gradient(180deg,#081225_0%,#020617_100%)] px-5 py-6">
                 <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.24em] text-sky-200/65">
-                  <span>Messages</span>
+                  <span>الرسائل</span>
                   <Smartphone className="h-4 w-4" />
                 </div>
                 <div className="mt-5 text-center">
@@ -104,7 +104,7 @@ export function SmsBoothImmersiveScreen({
                     <div className="space-y-4">
                       <Bubble
                         align="right"
-                        label="Agent"
+                        label="الوكيل"
                         text={messageBody || "Starting draft."}
                         tone="primary"
                       />
@@ -207,8 +207,8 @@ function PhoneKeyboard({ activeKey }: { activeKey: string | null }) {
       ))}
       <div className="flex items-center gap-2">
         <KeyboardKey label="123" active={false} className="w-[18%]" />
-        <KeyboardKey label="space" active={activeKey === "space"} className="flex-1" />
-        <KeyboardKey label="return" active={activeKey === "return"} className="w-[22%]" />
+        <KeyboardKey label="مسافة" active={activeKey === "space"} className="flex-1" />
+        <KeyboardKey label="إرسال" active={activeKey === "return"} className="w-[22%]" />
       </div>
     </div>
   );
