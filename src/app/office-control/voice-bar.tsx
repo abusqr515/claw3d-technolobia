@@ -500,7 +500,7 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
     const probeParam = new URLSearchParams(window.location.search).get("probe");
     probeRef.current =
       probeParam === "1"
-        ? ["إيه اللي واقف؟", "مين شغال دلوقتي؟", "وزّع مهمة على أبو صقر إنه يراجع تقرير اليوم", "وافق على الطلب الأول"]
+        ? ["إيه اللي واقف؟", "وزّع مهمة على A1 إنه يراجع تقرير اليوم"]
         : [];
     heardRef.current = "";
     replyRef.current = "";
