@@ -11,7 +11,10 @@
  * للمهام، approval_requests للموافقات. مفيش صف تجريبي ولا رقم مخترع.
  */
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import { VoiceBar } from "./voice-bar";
 
 type AgentRow = Record<string, unknown>;
 type TaskRow = Record<string, unknown>;
@@ -171,6 +174,9 @@ const HUD_CSS = `
   background: radial-gradient(circle, rgba(70,180,255,0.22), transparent 62%);
   animation: orb-breathe 3.4s ease-in-out infinite;
 }
+.orb-live { border-color: rgba(120,255,210,0.65); animation-duration: 4s; }
+.orb-core-live { animation-duration: 1.6s; box-shadow: 0 0 52px rgba(120,255,210,0.6), 0 0 110px rgba(40,200,180,0.4), inset 0 0 30px rgba(255,255,255,0.45); }
+.orb-glow-live { background: radial-gradient(circle, rgba(110,255,210,0.30), transparent 62%); animation-duration: 1.8s; }
 @media (prefers-reduced-motion: reduce) {
   .orb-core, .orb-glow, .orb-ring-1, .orb-ring-2, .hud-scan, .hud-dot { animation: none; }
 }
@@ -209,6 +215,7 @@ export default function OfficeControlPage() {
   const [sending, setSending] = useState(false);
   const [updated, setUpdated] = useState("");
   const [clock, setClock] = useState("");
+  const router = useRouter();
 
   const load = useCallback(async () => {
     try {
@@ -359,18 +366,10 @@ export default function OfficeControlPage() {
         </div>
       </header>
 
-      <section className="relative z-10 mt-4 flex flex-col items-center">
-        <div className="orb-wrap" aria-hidden="true">
-          <span className="orb-ring orb-ring-1" />
-          <span className="orb-ring orb-ring-2" />
-          <span className="orb-core" />
-          <span className="orb-glow" />
-        </div>
-        <p className="mt-3 text-[12px] font-bold text-[#9fd4ff]">الصوت اللايف</p>
-        <p className="mt-1 rounded-full border border-[#20415f] bg-[#08131f]/80 px-3 py-[2px] text-[10px] text-[#5f8db5]">
-          غير موصول — المرحلة الجاية
-        </p>
-      </section>
+      <VoiceBar
+        onAction={() => void load()}
+        onGo={(page) => router.push(page === "advisor" ? "/advisor-live" : "/office-wa")}
+      />
 
       <section className="relative z-10 mt-4 grid grid-cols-2 gap-2">
         {[
