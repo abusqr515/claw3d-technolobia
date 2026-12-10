@@ -172,6 +172,13 @@ function createAccessGate(options) {
     return { authorized: false, limited: rateLimiter.isLimited(ip) };
   };
 
+  // The owner reads the last 20 attempts in one place; the full trail is stdout.
+  const recentDenied = [];
+  const rememberDenied = (entry) => {
+    recentDenied.push(entry);
+    if (recentDenied.length > 20) recentDenied.shift();
+  };
+
   const logDenied = (req, statusCode, reason) => {
     try {
       const entry = {
@@ -180,9 +187,11 @@ function createAccessGate(options) {
         method: String(req.method || ""),
         path: String(req.url || "").split("?")[0],
         ip: resolveClientIp(req),
+        userAgent: String(req.headers?.["user-agent"] || "").slice(0, 120),
         status: statusCode,
         reason,
       };
+      rememberDenied(entry);
       // stdout is collected by the host (Render) and is the audit trail.
       console.warn(JSON.stringify(entry));
     } catch {
@@ -304,6 +313,21 @@ function createAccessGate(options) {
       );
       res.setHeader("Location", next);
       res.end();
+      return true;
+    }
+
+    if (entryUrl && entryUrl.pathname === "/api/security/attempts" && (req.method === "GET" || req.method === "HEAD")) {
+      const auth = getAuthState(req);
+      if (!auth.authorized) {
+        res.statusCode = 401;
+        res.setHeader("Content-Type", "application/json; charset=utf-8");
+        res.end(JSON.stringify({ error: "unauthorized" }));
+        return true;
+      }
+      res.statusCode = 200;
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      res.setHeader("Cache-Control", "no-store");
+      res.end(JSON.stringify({ count: recentDenied.length, attempts: recentDenied.slice().reverse() }));
       return true;
     }
 
