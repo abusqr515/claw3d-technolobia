@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { requireStudioAuth } from "@/lib/server/studio-guard";
 import { loadStudioSettings, saveStudioSettings } from "@/lib/studio/settings-store";
 import { normalizeStudioSettings } from "@/lib/studio/settings";
+import { validateSettingsShape } from "@/lib/server/settings-validation";
 import {
   isOfficeDbConfigured,
   logOfficeWrite,
@@ -100,6 +101,15 @@ export async function PUT(request: Request) {
   }
   if (!body.settings || typeof body.settings !== "object") {
     return NextResponse.json({ error: "settings_required" }, { status: 400, headers: NO_STORE });
+  }
+
+  // Reject anything normalization would drop, instead of saving and reporting success.
+  const shape = validateSettingsShape(body.settings);
+  if (!shape.ok) {
+    return NextResponse.json(
+      { error: "unknown_field", fields: shape.fields, expected: shape.expected },
+      { status: 400, headers: NO_STORE },
+    );
   }
 
   const settings = normalizeStudioSettings(body.settings as never) as unknown as Record<string, unknown>;

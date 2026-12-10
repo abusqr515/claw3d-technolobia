@@ -27,3 +27,8 @@
 2. أي مفتاح في المستوى الأول مش من الـ12 فوق بيترمى.
 3. أي مفتاح جوه `office` مش من القايمة فوق بيترمى.
 4. `office.name` مش موجود — الصح `office[gatewayKey].title`.
+
+## قاعدة ملزمة (2026-12-10)
+**الحفظ اللي بيرمي حقل مش حفظ.** أي مفتاح مش من القوايم فوق، أو `office` جاي كائن مسطّح بدل map بمفتاح gateway، أو مفتاح gateway فاضي، بيرجع
+`400 {"error":"unknown_field","fields":[…],"expected":[…]}` — وميتخزنش وميقولش `saved:true`.
+التنفيذ: `src/lib/server/settings-validation.ts` بيتشغّل قبل `normalizeStudioSettings` في `PUT /api/office/settings`.
