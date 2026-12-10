@@ -91,7 +91,6 @@ export async function POST(request: Request) {
         body: JSON.stringify([
           {
             agent_code: code,
-            agent_key: code,
             name_ar: nameAr,
             role_ar: roleAr,
             status: String(record.status ?? "Idle").trim() || "Idle",
