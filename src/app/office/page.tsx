@@ -15,7 +15,7 @@ function OfficeLoadingFallback() {
   return (
     <div
       className="flex h-full w-full items-center justify-center bg-background"
-      aria-label="Loading office"
+      aria-label="جارٍ تحميل المكتب"
       role="status"
     >
       <div className="flex flex-col items-center gap-3">

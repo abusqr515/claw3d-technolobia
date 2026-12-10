@@ -6,23 +6,23 @@ import { Building2, Eye, MessageSquare, Users } from "lucide-react";
 const features = [
   {
     icon: Eye,
-    title: "Watch agents work",
-    description: "See your AI agents in real time in a shared 3D office",
+    title: "شوف الوكلاء شغالين",
+    description: "شوف وكلاءك لحظة بلحظة في مكتب ثلاثي الأبعاد مشترك",
   },
   {
     icon: Users,
-    title: "Manage your fleet",
-    description: "Create, configure, and monitor agents from one place",
+    title: "دير فريقك",
+    description: "أنشئ واضبط وتابع الوكلاء من مكان واحد",
   },
   {
     icon: MessageSquare,
-    title: "Chat and approve",
-    description: "Talk to agents, approve exec commands, review their work",
+    title: "اتكلم ووافق",
+    description: "اتكلم مع الوكلاء، ووافق على الأوامر، وراجع شغلهم",
   },
   {
     icon: Building2,
-    title: "Build your office",
-    description: "Customize rooms, desks, and the whole office layout",
+    title: "ابنِ مكتبك",
+    description: "خصص الغرف والمكاتب وتخطيط المكتب كله",
   },
 ] as const;
 
@@ -30,14 +30,12 @@ export const WelcomeStep = () => (
   <div className="space-y-5">
     <div className="space-y-2">
       <p className="text-sm leading-relaxed text-white/80">
-        Claw3D turns your AI automation into a{" "}
-        <span className="font-medium text-white">visual workplace</span> — an
-        office where your AI agents collaborate, code, test, and execute
-        tasks in a shared 3D environment.
+        مقر تكنولوبيا بيحوّل الأتمتة بتاعتك إلى{" "}
+        <span className="font-medium text-white">مكان شغل تشوفه بعينك</span> — مكتب
+        الوكلاء فيه بيتعاونوا ويشتغلوا وينفذوا المهام في بيئة ثلاثية الأبعاد.
       </p>
       <p className="text-sm text-white/60">
-        This wizard will help you connect to your runtime gateway and get
-        started in about two minutes.
+        المعالج ده هيوصلك بمحرك التشغيل وتبدأ في حوالي دقيقتين.
       </p>
     </div>
 

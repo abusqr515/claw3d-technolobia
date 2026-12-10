@@ -155,7 +155,7 @@ export const OnboardingWizard = ({
         <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
           <div>
             <h2 className="text-lg font-semibold text-white">
-              {currentStepDef?.title ?? "Onboarding"}
+              {currentStepDef?.title ?? "التعريف"}
             </h2>
             <p className="mt-0.5 text-xs text-white/60">
               {currentStepDef?.description}
@@ -165,8 +165,8 @@ export const OnboardingWizard = ({
             type="button"
             className="flex h-8 w-8 items-center justify-center rounded-md text-white/50 transition-colors hover:bg-white/10 hover:text-white"
             onClick={onComplete}
-            aria-label="Close onboarding"
-            title="Skip onboarding"
+            aria-label="إغلاق التعريف"
+            title="تخطي التعريف"
           >
             <X className="h-4 w-4" />
           </button>
@@ -201,7 +201,7 @@ export const OnboardingWizard = ({
                 onClick={goPrev}
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                Back
+                رجوع
               </button>
             ) : null}
           </div>
@@ -215,7 +215,7 @@ export const OnboardingWizard = ({
                 className="inline-flex items-center gap-1.5 rounded-md bg-amber-500 px-4 py-2 text-xs font-semibold text-[#1a1206] transition-colors hover:bg-amber-400"
                 onClick={onComplete}
               >
-                Enter Office
+                ادخل المكتب
               </button>
             ) : (
               <button
@@ -225,8 +225,8 @@ export const OnboardingWizard = ({
                 disabled={!canGoNext}
               >
                 {currentStep === "connect" && !gatewayConnected
-                  ? "Connect first"
-                  : "Next"}
+                  ? "وصّل الأول"
+                  : "التالي"}
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             )}
