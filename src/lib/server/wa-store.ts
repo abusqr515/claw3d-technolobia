@@ -18,6 +18,8 @@ import {
 } from "@/lib/server/office-db";
 
 const WA_TYPE = "wa_message";
+/** علامة بداية محادثة جديدة: الرسايل اللي قبلها بتختفي من النافذة (مش بتتمسح من القاعدة). */
+const WA_RESET = "wa_reset";
 
 const headers = () => ({
   apikey: officeDbKey(),
@@ -84,13 +86,41 @@ export const readWaThread = async (limit = 120): Promise<WaMessage[]> => {
   }
   const rows = (await res.json()) as BusRow[];
   if (!Array.isArray(rows)) return [];
-  return rows
+  const sorted = rows.slice().sort((a, b) => b.id - a.id);
+  const reset = sorted.find((row) => {
+    const payload = (row.payload ?? {}) as Record<string, unknown>;
+    return payload.kind === WA_RESET;
+  });
+  const cutoff = reset ? reset.id : 0;
+  return sorted
+    .filter((row) => row.id > cutoff)
     .filter((row) => {
       const payload = (row.payload ?? {}) as Record<string, unknown>;
       return payload.kind === WA_TYPE;
     })
     .reverse()
     .map(toMessage);
+};
+
+/** «محادثة جديدة»: بنسجل علامة بداية، والنافذة بتعرض اللي بعدها بس. */
+export const clearWaThread = async (): Promise<string> => {
+  const at = new Date().toISOString();
+  const res = await fetch(`${officeDbBaseUrl()}/rest/v1/agent_messages`, {
+    method: "POST",
+    headers: { ...headers(), Prefer: "return=minimal" },
+    body: JSON.stringify({
+      from_agent: BUS_AGENT,
+      to_agent: BUS_AGENT,
+      message_type: "owner_command",
+      payload: { kind: WA_RESET, at },
+      status: "Unread",
+    }),
+  });
+  if (!res.ok) {
+    const detail = (await res.text()).replace(/\s+/g, " ").slice(0, 200);
+    throw new OfficeDbError(`clear wa thread failed with status ${res.status}`, res.status, detail);
+  }
+  return at;
 };
 
 /** رسالة المالك الخارجة. بتتسجل مرة واحدة، والرد بيرجع مربوط بيها بـclient_id. */

@@ -60,6 +60,7 @@ export default function OfficeWhatsAppPage() {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
   const endRef = useRef<HTMLDivElement | null>(null);
 
   const load = useCallback(async () => {
@@ -141,6 +142,28 @@ export default function OfficeWhatsAppPage() {
     }
   };
 
+  const startNewChat = async () => {
+    if (!confirmClear) {
+      setConfirmClear(true);
+      return;
+    }
+    setConfirmClear(false);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/whatsapp/thread", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "clear" }),
+      });
+      const body = (await res.json()) as { ok?: boolean };
+      if (!res.ok || !body.ok) setNotice("مش اتقدرنا نبدأ محادثة جديدة. جرّب تاني.");
+      else setData((current) => ({ ...(current ?? {}), messages: [] }));
+      await load();
+    } catch {
+      setNotice("مش اتقدرنا نبدأ محادثة جديدة. جرّب تاني.");
+    }
+  };
+
   return (
     <main dir="rtl" className="flex h-dvh flex-col bg-[#0b141a] text-[#e9edef]">
       <header className="flex items-center gap-2 bg-[#1f2c33] px-3 py-2 shadow-sm">
@@ -175,6 +198,17 @@ export default function OfficeWhatsAppPage() {
             </button>
           );
         })}
+        <button
+          type="button"
+          onClick={() => void startNewChat()}
+          className={`shrink-0 rounded-full border px-3 py-1.5 text-[12px] transition ${
+            confirmClear
+              ? "border-[#f5c66b] bg-[#2a2418] text-[#f5c66b]"
+              : "border-[#2a3942] bg-[#111b21] text-[#8696a0]"
+          }`}
+        >
+          {confirmClear ? "متأكد؟ ابدأ جديدة" : "محادثة جديدة"}
+        </button>
       </div>
 
       <div className="flex-1 overflow-y-auto px-2.5 py-2">

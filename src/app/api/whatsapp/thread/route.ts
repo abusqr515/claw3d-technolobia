@@ -5,6 +5,7 @@ import { OfficeDbError, isOfficeDbConfigured } from "@/lib/server/office-db";
 import {
   appendWaMessage,
   arabicOnly,
+  clearWaThread,
   handoffToOfficeBus,
   readWaBrains,
   readWaThread,
@@ -60,6 +61,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "invalid_json" }, { status: 400, headers: NO_STORE });
   }
   const record = (body ?? {}) as Record<string, unknown>;
+  if (record.action === "clear") {
+    try {
+      const at = await clearWaThread();
+      return NextResponse.json({ ok: true, clearedAt: at }, { headers: NO_STORE });
+    } catch (error) {
+      const code = error instanceof OfficeDbError ? error.detail || error.message : "clear_failed";
+      return NextResponse.json({ error: code }, { status: 502, headers: NO_STORE });
+    }
+  }
   const text = typeof record.text === "string" ? record.text.trim() : "";
   const brainId = typeof record.brain === "string" ? record.brain : "";
   if (!text) return NextResponse.json({ error: "text_required" }, { status: 400, headers: NO_STORE });
