@@ -1,5 +1,12 @@
 import { requireStudioAuth } from "@/lib/server/studio-guard";
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import {
+  isOfficeDbConfigured,
+  officeOwnerEmail,
+  readOfficeSettings,
+} from "@/lib/server/office-db";
+import { normalizeStudioSettings } from "@/lib/studio/settings";
 
 import {
   sanitizeStudioGatewaySettings,
@@ -17,9 +24,37 @@ export const runtime = "nodejs";
 const isPatch = (value: unknown): value is StudioSettingsPatch =>
   Boolean(value && typeof value === "object");
 
+/** The owner's office preferences (presence source) live in the database; the file is only a fallback. */
+const withOwnerOffice = async (base: ReturnType<typeof loadStudioSettings>) => {
+  try {
+    const jar = await cookies();
+    const fromCookie = jar.get("office_owner")?.value?.trim() ?? "";
+    const owner = fromCookie ? decodeURIComponent(fromCookie) : officeOwnerEmail();
+    if (isOfficeDbConfigured() && owner) {
+      const row = await readOfficeSettings(owner);
+      if (row) {
+        const stored = normalizeStudioSettings(row.settings);
+        const office = { ...base.office, ...stored.office };
+        // The browser looks the preference up under its own gateway key, which can differ from the stored one.
+        const keys = [base.gateway?.url, loadLocalGatewayDefaults()?.url]
+          .map((value) => (typeof value === "string" ? value.trim() : ""))
+          .filter(Boolean);
+        const first = Object.values(stored.office ?? {})[0];
+        if (first) for (const key of keys) if (!office[key]) office[key] = first;
+        return { ...base, office };
+      }
+    }
+  } catch {
+    // Keep the file settings.
+  }
+  return base;
+};
+
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   try {
-    const settings = loadStudioSettings();
+    const settings = await withOwnerOffice(loadStudioSettings());
     const localGatewayDefaults = loadLocalGatewayDefaults();
     return NextResponse.json(
       {
