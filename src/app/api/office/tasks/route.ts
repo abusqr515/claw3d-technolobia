@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 
 import { requireStudioAuth } from "@/lib/server/studio-guard";
 import { OfficeDbError, isOfficeDbConfigured, logOfficeWrite, officeDbBaseUrl, officeDbKey } from "@/lib/server/office-db";
+import { pushOfficeSnapshotSoon } from "@/lib/server/office-engine-sync";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -102,6 +103,7 @@ export async function POST(request: Request) {
       meta: { id, title, by: owner },
     });
 
+    pushOfficeSnapshotSoon();
     return NextResponse.json(
       { ok: true, id, task: confirmed, assigned_by: owner },
       { headers: NO_STORE },

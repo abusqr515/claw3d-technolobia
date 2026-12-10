@@ -8,6 +8,7 @@ import {
   isOfficeDbConfigured,
   readPendingApprovals,
 } from "@/lib/server/office-db";
+import { pushOfficeSnapshotSoon } from "@/lib/server/office-engine-sync";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

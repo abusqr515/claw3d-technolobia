@@ -272,11 +272,16 @@ export default function OfficeControlPage() {
   useEffect(() => {
     void load();
     const poll = setInterval(load, 8000);
+    const sync = setInterval(() => {
+      void fetch("/api/office/engine-sync", { method: "POST", cache: "no-store" }).catch(() => undefined);
+    }, 60000);
+    void fetch("/api/office/engine-sync", { method: "POST", cache: "no-store" }).catch(() => undefined);
     const tick = setInterval(() => {
       setClock(new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
     }, 1000);
     return () => {
       clearInterval(poll);
+      clearInterval(sync);
       clearInterval(tick);
     };
   }, [load]);
