@@ -5,7 +5,7 @@ const next = require("next");
 const { createAccessGate } = require("./access-gate");
 const { createGatewayProxy } = require("./gateway-proxy");
 const { assertPublicHostAllowed, resolveHosts } = require("./network-policy");
-const { loadUpstreamGatewaySettings } = require("./studio-settings");
+const { loadUpstreamGatewaySettings, isLoopbackGatewayUrl } = require("./studio-settings");
 
 const resolvePort = () => {
   const raw = process.env.PORT?.trim() || "3000";
@@ -87,6 +87,20 @@ async function main() {
   const accessGate = createAccessGate({
     token: process.env.STUDIO_ACCESS_TOKEN,
   });
+
+  // Fail loudly at boot: a deployed office pointed at a loopback upstream can
+  // never connect, and retrying every few seconds only hides the mistake.
+  if (String(process.env.NODE_ENV || "").trim() === "production") {
+    const bootUpstream = loadUpstreamGatewaySettings(process.env);
+    if (!bootUpstream.url || isLoopbackGatewayUrl(bootUpstream.url)) {
+      console.error(
+        "[office] refusing to start: upstream gateway url is " +
+          (bootUpstream.url ? "loopback (" + bootUpstream.url + ")" : "missing") +
+          ". Set GATEWAY_UPSTREAM_URL (or NEXT_PUBLIC_GATEWAY_URL) to the real gateway."
+      );
+      process.exit(1);
+    }
+  }
 
   const proxy = createGatewayProxy({
     loadUpstreamSettings: async () => {

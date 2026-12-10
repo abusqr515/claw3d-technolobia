@@ -56,7 +56,29 @@ const readJsonFile = (filePath) => {
   return JSON.parse(raw);
 };
 
-const DEFAULT_GATEWAY_URL = "ws://localhost:18789";
+// A deployed office must never fall back to a loopback upstream: nothing is
+// listening there, so every attempt fails in a way that looks like a network
+// fault. The deployed default comes from the environment instead.
+const LOOPBACK_HOSTNAMES = new Set(["localhost", "127.0.0.1", "::1", "0.0.0.0", "[::1]"]);
+
+const isLoopbackGatewayUrl = (value) => {
+  const raw = String(value ?? "").trim();
+  if (!raw) return false;
+  try {
+    return LOOPBACK_HOSTNAMES.has(new URL(raw).hostname);
+  } catch {
+    return false;
+  }
+};
+
+const resolveDefaultGatewayUrl = (env = process.env) => {
+  const configured = String(
+    env.GATEWAY_UPSTREAM_URL || env.NEXT_PUBLIC_GATEWAY_URL || ""
+  ).trim();
+  if (configured) return configured;
+  const isProduction = String(env.NODE_ENV || "").trim() === "production";
+  return isProduction ? "" : "ws://localhost:18789";
+};
 const OPENCLAW_CONFIG_FILENAME = "openclaw.json";
 
 const isRecord = (value) => Boolean(value && typeof value === "object");
@@ -103,8 +125,25 @@ const loadUpstreamGatewaySettings = (env = process.env) => {
       };
     }
   }
+  const fallbackUrl = resolveDefaultGatewayUrl(env);
+  const savedUrl = url || fallbackUrl;
+  // A saved loopback value is a leftover from a local run: in production it is
+  // replaced by the configured upstream and reported, never retried silently.
+  const isProduction = String(env.NODE_ENV || "").trim() === "production";
+  if (isProduction && isLoopbackGatewayUrl(savedUrl)) {
+    if (fallbackUrl && !isLoopbackGatewayUrl(fallbackUrl)) {
+      console.warn(
+        "[office] saved upstream gateway url is loopback (" +
+          savedUrl +
+          "); using the configured upstream " +
+          fallbackUrl +
+          " instead."
+      );
+      return { url: fallbackUrl, token, adapterType, settingsPath };
+    }
+  }
   return {
-    url: url || DEFAULT_GATEWAY_URL,
+    url: savedUrl,
     token,
     adapterType,
     settingsPath,
@@ -115,4 +154,5 @@ module.exports = {
   resolveStateDir,
   resolveStudioSettingsPath,
   loadUpstreamGatewaySettings,
+  isLoopbackGatewayUrl,
 };
