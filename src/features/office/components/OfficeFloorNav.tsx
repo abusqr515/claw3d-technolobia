@@ -156,7 +156,7 @@ export function OfficeFloorNav({
   };
 
   return (
-    <aside className="pointer-events-none fixed top-24 z-40 flex max-w-[calc(100vw-1.5rem)] flex-col gap-3 max-md:inset-x-3 max-md:right-10 max-md:top-[calc(env(safe-area-inset-top,0px)+4.5rem)] max-md:gap-1.5 max-md:max-h-[42vh] md:left-4 md:w-[240px] max-xl:max-h-[40vh] max-xl:overflow-y-auto">
+    <aside className="pointer-events-none fixed top-24 z-40 flex max-w-[calc(100vw-1.5rem)] flex-col gap-3 max-md:inset-x-3 max-md:right-10 max-md:top-[calc(env(safe-area-inset-top,0px)+4.5rem)] max-md:gap-1.5 max-md:max-h-[50vh] md:left-4 md:w-[240px] max-xl:max-h-[40vh] max-xl:overflow-y-auto">
       <section className="pointer-events-auto rounded-2xl border border-amber-400/20 bg-black/78 p-3 max-md:p-2 shadow-2xl backdrop-blur">
         <button
           type="button"

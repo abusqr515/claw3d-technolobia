@@ -6984,7 +6984,7 @@ export function RetroOffice3D({
 
       {/* Toolbar — top right. */}
       {!readOnly && !immersiveOverlayActive ? (
-        <div className="absolute top-3 right-3 flex items-center gap-2 z-20">
+        <div className="absolute top-3 right-3 flex items-center gap-2 z-20 max-md:left-2 max-md:right-2 max-md:flex-wrap max-md:justify-end max-md:gap-1">
           {remoteOfficeEnabled &&
           (remoteOfficeSourceKind === "presence_endpoint"
             ? remoteOfficePresenceUrl.trim().length > 0
@@ -6994,7 +6994,7 @@ export function RetroOffice3D({
               title={remoteOfficeStatusText}
               className="flex h-7 items-center justify-center gap-1 rounded-md border border-white/15 bg-[#120e08]/92 px-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-white/75 transition-all backdrop-blur-sm hover:border-cyan-400/45 hover:text-cyan-100"
             >
-              <span>{remoteOfficeLabel}</span>
+              <span className="max-md:hidden">{remoteOfficeLabel}</span>
             </button>
           ) : null}
           {onAddAgent ? (
@@ -7004,7 +7004,7 @@ export function RetroOffice3D({
               className="flex h-7 items-center justify-center gap-1 rounded-md border border-cyan-500/35 bg-[#071018]/92 px-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-cyan-200 transition-all backdrop-blur-sm hover:border-cyan-400/55 hover:text-white"
             >
               <UserPlus size={12} />
-              <span>إضافة</span>
+              <span className="max-md:hidden">إضافة</span>
             </button>
           ) : null}
           <div
