@@ -27,10 +27,23 @@ const ADVISOR_SYSTEM = [
 
 type Session = { token: string; endpoint: string; model: string };
 
+/**
+ * البوابة بتقبل المتصفح بأصل مسموح، والسيرفر بهيدر المشاركة.
+ * السر جاي من متغير على السيرفر، ومش بيتحط في الكود ولا في الصفحة.
+ */
+const gatewayHeaders = (): Record<string, string> => {
+  const shared = readEnv("GATEWAY_SHARED_SECRET");
+  return {
+    "content-type": "application/json",
+    origin: OFFICE_ORIGIN,
+    ...(shared ? { "x-office-gateway": shared } : {}),
+  };
+};
+
 const mintSession = async (): Promise<Session> => {
   const res = await fetch(`${GATEWAY()}/session`, {
     method: "POST",
-    headers: { "content-type": "application/json", origin: OFFICE_ORIGIN },
+    headers: gatewayHeaders(),
     body: "{}",
     cache: "no-store",
     signal: AbortSignal.timeout(15_000),
@@ -136,7 +149,11 @@ export const askAdvisor = async (params: { text: string }): Promise<BrainAnswer>
 
 export const waBrainStatus = async (): Promise<{ ok: boolean; model?: string; reason?: string }> => {
   try {
-    const res = await fetch(`${GATEWAY()}/health`, { cache: "no-store", signal: AbortSignal.timeout(8_000) });
+    const res = await fetch(`${GATEWAY()}/health`, {
+      headers: gatewayHeaders(),
+      cache: "no-store",
+      signal: AbortSignal.timeout(8_000),
+    });
     const body = (await res.json().catch(() => ({}))) as { ok?: unknown; model?: unknown; keyConfigured?: unknown };
     const ok = res.ok && body.ok === true && body.keyConfigured !== false;
     return { ok, model: typeof body.model === "string" ? body.model : undefined, reason: ok ? undefined : "key_missing" };
