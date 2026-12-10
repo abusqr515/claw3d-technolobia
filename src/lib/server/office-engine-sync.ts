@@ -20,7 +20,7 @@ export type SyncResult = {
   ok: boolean;
   status: number;
   at: string;
-  counts: { agents: number; tasks: number; approvals: number };
+  counts: { agents: number; tasks: number; approvals: number; task_agents?: number };
   error?: string;
   engine_reply?: string;
 };
@@ -44,6 +44,8 @@ export const pushOfficeSnapshot = async (): Promise<SyncResult> => {
       readOfficeTasks(300),
       readPendingApprovals(100),
     ]);
+    const SEAT = /^[WE][0-9]{2}$/;
+    const isSeat = (row: Record<string, unknown>) => SEAT.test(String(row.agent_code ?? "").toUpperCase());
     const openTasks = tasks.filter((row) => {
       const status = String(row.status ?? "");
       const payload = (row.payload ?? {}) as Record<string, unknown>;
@@ -52,14 +54,25 @@ export const pushOfficeSnapshot = async (): Promise<SyncResult> => {
     const body = {
       source: "technolobia-office",
       at,
-      agents: agents.map((row) => ({
+      agents: agents.filter(isSeat).map((row) => ({
         code: String(row.agent_code ?? ""),
         name: String(row.name_ar ?? row.name ?? ""),
         role: String(row.role_ar ?? row.role ?? ""),
         status: String(row.status ?? ""),
         current_task: String(row.current_task ?? ""),
       })),
-      tasks: openTasks.map((row) => ({
+      // وكلاء المهام الداخليين (أكواد مش كراسي) في حقل منفصل مش في الوكلاء.
+      task_agents: agents.filter((row) => !isSeat(row)).map((row) => ({
+        code: String(row.agent_code ?? ""),
+        name: String(row.name_ar ?? row.name ?? ""),
+        status: String(row.status ?? ""),
+      })),
+      tasks: openTasks
+        .filter((row, index, all) => {
+          const key = `${String(row.title ?? "").trim()}::${String(row.agent_code ?? "").toUpperCase()}`;
+          return all.findIndex((other) => `${String(other.title ?? "").trim()}::${String(other.agent_code ?? "").toUpperCase()}` === key) === index;
+        })
+        .map((row) => ({
         id: String(row.id ?? ""),
         title: String(row.title ?? ""),
         agent_code: String(row.agent_code ?? ""),
@@ -85,7 +98,12 @@ export const pushOfficeSnapshot = async (): Promise<SyncResult> => {
         created_at: row.created_at,
       })),
     };
-    const counts = { agents: body.agents.length, tasks: body.tasks.length, approvals: body.approvals.length };
+    const counts = {
+      agents: body.agents.length,
+      tasks: body.tasks.length,
+      approvals: body.approvals.length,
+      task_agents: body.task_agents.length,
+    };
     const res = await fetch(`${engineBase()}/v1/office/ingest`, {
       method: "POST",
       headers: { "content-type": "application/json" },

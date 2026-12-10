@@ -292,6 +292,9 @@ export default function OfficeControlPage() {
     };
   }, [load]);
 
+  // الكراسي الحقيقية بس (W01..E08): وكلاء المهام الداخليين مش موظفين ومش بيظهروا.
+  const SEAT_CODE = /^[WE][0-9]{2}$/;
+
   const roster = useMemo(() => {
     const list: Array<{ code: string; name: string; role: string; state: Scene; task: string }> = [];
     const seen = new Set<string>();
@@ -299,6 +302,7 @@ export default function OfficeControlPage() {
       const code = String(pick(row, ["agent_code", "agent_key", "code"]) ?? "").replace(/\s+/g, "").toUpperCase();
       const name = clean(pick(row, ["name_ar", "name"]));
       if (!code || !name || seen.has(code)) continue;
+      if (!SEAT_CODE.test(code)) continue;
       seen.add(code);
       list.push({
         code,
@@ -318,16 +322,21 @@ export default function OfficeControlPage() {
     return base;
   }, [roster]);
 
-  const openTasks = useMemo(
-    () =>
-      tasks.filter((task) => {
-        const payload = task.payload;
-        if (payload && typeof payload === "object" && (payload as Record<string, unknown>).test === true) return false;
-        const status = String(pick(task, ["status", "state"]) ?? "").toLowerCase();
-        return status && !["done", "completed", "closed", "cancelled", "canceled"].includes(status);
-      }).length,
-    [tasks],
-  );
+  // المهام المفتوحة المميزة: نفس العنوان على نفس الوكيل بيتحسب مرة واحدة.
+  const openTasks = useMemo(() => {
+    const seen = new Set<string>();
+    for (const task of tasks) {
+      const payload = task.payload;
+      if (payload && typeof payload === "object" && (payload as Record<string, unknown>).test === true) continue;
+      const status = String(pick(task, ["status", "state"]) ?? "").toLowerCase();
+      if (!status || ["done", "completed", "closed", "cancelled", "canceled"].includes(status)) continue;
+      const title = clean(pick(task, ["title", "name"]));
+      const code = String(pick(task, ["agent_code"]) ?? "").toUpperCase();
+      if (!title) continue;
+      seen.add(`${title}::${code}`);
+    }
+    return seen.size;
+  }, [tasks]);
 
   const nameOf = useCallback(
     (code: string) => roster.find((item) => item.code === code.toUpperCase())?.name ?? "موظف المكتب",
