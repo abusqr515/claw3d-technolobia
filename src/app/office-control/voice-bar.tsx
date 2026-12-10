@@ -272,7 +272,11 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
   const push = useCallback((who: Line["who"], text: string) => {
     const value = clean(text);
     if (!value) return;
-    setLines((prev) => [...prev.slice(-20), { who, text: value, at: Date.now() }]);
+    setLines((prev) => {
+      // نفس الجملة مرتين ورا بعض مش بتتكرر على الشاشة.
+      if (prev.length > 0 && prev[prev.length - 1].text === value) return prev;
+      return [...prev.slice(-20), { who, text: value, at: Date.now() }];
+    });
   }, []);
 
   const stopPlayback = useCallback(() => {
