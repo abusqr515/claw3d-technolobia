@@ -331,6 +331,28 @@ export default function OfficeControlPage() {
     return list.sort((a, b) => order[a.state] - order[b.state]);
   }, [agents, busyCodes]);
 
+  // مساعدين خارجيين: صفوف حقيقية في agents_state مش كراسي موظفين (مش W/E) وليها كود.
+  const helpers = useMemo(() => {
+    const out: Array<{ code: string; name: string; role: string; state: Scene; task: string }> = [];
+    const seen = new Set<string>();
+    for (const row of agents) {
+      const code = String(pick(row, ["agent_code", "agent_key", "code"]) ?? "").replace(/\s+/g, "").toUpperCase();
+      const name = clean(pick(row, ["name_ar", "name"]));
+      if (!code || !name || seen.has(code)) continue;
+      if (!/^[A-Z][0-9]{1,2}$/.test(code)) continue;
+      if (SEAT_CODE.test(code)) continue;
+      seen.add(code);
+      out.push({
+        code,
+        name,
+        role: clean(pick(row, ["role_ar", "role"]), "مساعد خارجي"),
+        state: sceneOf(String(pick(row, ["status", "state"]) ?? "")),
+        task: clean(pick(row, ["current_task", "task"])),
+      });
+    }
+    return out;
+  }, [agents]);
+
   const counts = useMemo(() => {
     const base: Record<Scene, number> = { running: 0, waiting: 0, error: 0, idle: 0 };
     for (const item of roster) base[item.state] += 1;
@@ -569,6 +591,30 @@ export default function OfficeControlPage() {
         </ul>
 
       </section>
+
+      {helpers.length > 0 ? (
+        <section className="relative z-10 mt-4">
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="hud-section text-[12px] font-bold">مساعدين خارجيين</h2>
+            <span className="text-[10px] text-[#4f7fa8]">{ar(helpers.length)} مساعد</span>
+          </div>
+          <ul className="hud-panel divide-y divide-[#122a3d]">
+            {helpers.map((item) => (
+              <li key={item.code} className="flex items-start gap-2 px-2 py-[7px]">
+                <span
+                  className="mt-[5px] h-[6px] w-[6px] shrink-0 rounded-full"
+                  style={{ background: STATE_COLOR[item.state] }}
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[12px] font-bold text-[#e8f4ff]">{item.name}</p>
+                  <p className="text-[10px] leading-4 text-[#6d93b6]">{item.role}</p>
+                </div>
+                <span className="hud-chip shrink-0 text-[9px]">{STATE_LABEL[item.state]}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <section className="relative z-10 mt-4">
         <h2 className="hud-section mb-2 text-[12px] font-bold">وزّع مهمة</h2>
