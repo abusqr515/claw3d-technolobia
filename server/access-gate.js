@@ -278,6 +278,19 @@ function createAccessGate(options) {
       (remoteAddress === "127.0.0.1" || remoteAddress === "::1" || remoteAddress === "::ffff:127.0.0.1");
     if (isLoopback) return false;
 
+    // أي طلب داخلي شايل توكن الاستوديو نفسه في الهيدر بيعدي: الجسر بيستخدمه
+    // بدل الكوكي، والتوكن أصلاً على السيرفر مش في المتصفح.
+    const bearerMatchesToken = (() => {
+      const header = String((req.headers && req.headers.authorization) || "");
+      const bearer = header.replace(/^Bearer\s+/i, "").trim();
+      const token = String(process.env.STUDIO_ACCESS_TOKEN || "").trim();
+      if (!token || !bearer || bearer.length !== token.length) return false;
+      let diff = 0;
+      for (let i = 0; i < token.length; i += 1) diff |= token.charCodeAt(i) ^ bearer.charCodeAt(i);
+      return diff === 0;
+    })();
+    if (bearerMatchesToken) return false;
+
     // One-time owner entry: /access?token=... sets the studio_access cookie and
     // redirects to the app, so the token never has to be typed into a form or
     // kept in the address bar afterwards.
