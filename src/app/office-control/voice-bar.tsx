@@ -147,6 +147,7 @@ const SYSTEM = [
 
 export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page: "advisor" | "whatsapp") => void }) {
   const [status, setStatus] = useState<Status>("idle");
+  const [probeLines, setProbeLines] = useState<string[]>([]);
   const [lines, setLines] = useState<Line[]>([]);
   const [errorText, setErrorText] = useState("");
 
@@ -158,6 +159,7 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
   const playHeadRef = useRef(0);
   const sourcesRef = useRef<AudioBufferSourceNode[]>([]);
   const heardRef = useRef("");
+  const probeRef = useRef<string[]>([]);
   const replyRef = useRef("");
 
   const push = useCallback((who: Line["who"], text: string) => {
@@ -345,6 +347,11 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
     setErrorText("");
     setLines([]);
     setStatus("preparing");
+    const probeParam = new URLSearchParams(window.location.search).get("probe");
+    probeRef.current =
+      probeParam === "1"
+        ? ["إيه اللي واقف؟", "مين شغال دلوقتي؟", "وزّع مهمة على أبو صقر إنه يراجع تقرير اليوم", "وافق على الطلب الأول"]
+        : [];
     heardRef.current = "";
     replyRef.current = "";
     try {
@@ -406,6 +413,18 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
 
         if (message.setupComplete) {
           setStatus("listening");
+          const next = probeRef.current.shift();
+          if (next) {
+            const live = socketRef.current;
+            if (live && live.readyState === WebSocket.OPEN) {
+              live.send(
+                JSON.stringify({
+                  clientContent: { turns: [{ role: "user", parts: [{ text: next }] }], turnComplete: true },
+                }),
+              );
+              setProbeLines((prev) => [...prev, "س: " + next]);
+            }
+          }
           return;
         }
 
@@ -414,6 +433,7 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
           for (const call of message.toolCall.functionCalls) {
             const result = await runTool(String(call.name ?? ""), call.args ?? {});
             push("system", result);
+            setProbeLines((prev) => [...prev, "أداة " + String(call.name ?? "") + ": " + result]);
             responses.push({ id: call.id, name: call.name, response: { result } });
           }
           const live = socketRef.current;
@@ -452,6 +472,8 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
       socket.onclose = () => {
         if (socketRef.current === socket) teardown("idle");
       };
+
+      if (probeRef.current.length > 0) return;
 
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
@@ -502,6 +524,14 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
       </button>
       <p className="mt-2 text-[12px] font-bold text-[#9fd4ff]">{STATUS_TEXT[status]}</p>
       {errorText ? <p className="mt-1 text-[10px] text-[#ff9b9b]">{errorText}</p> : null}
+
+      {probeLines.length > 0 ? (
+        <ul className="hud-panel mt-2 w-full px-2 py-1 text-[10px] leading-5 text-[#9fd4ff]">
+          {probeLines.map((line, index) => (
+            <li key={index}>{line}</li>
+          ))}
+        </ul>
+      ) : null}
 
       {lines.length > 0 ? (
         <ul className="hud-panel mt-2 max-h-[150px] w-full overflow-y-auto px-2 py-1">
