@@ -38,3 +38,21 @@ SOFTWARE.
 Only the idea of the mic-reactive neural sphere was reused. The code in this
 repository is an independent reimplementation in the existing application
 stack (Next.js + React + canvas 2D); no jarvis-hud source file was copied.
+
+## Cubicle
+
+The pixel-office look of `src/app/office-pixel/page.tsx` is inspired by **Cubicle**:
+
+- Source: https://github.com/caglarutkuguler/cubicle
+- License: MIT
+- Copyright (c) 2026 Çağlar Utku Güler
+
+No Cubicle source file was copied. The page is an independent implementation in
+this application's stack; the desk layout, the per-employee progress line and the
+"waiting for your approval" card are our own React components fed by our own API.
+
+## Pixel Office
+
+The two interaction ideas used in the same page (a progress line under every
+employee, and an approval card with accept/reject) are taken from Pixel Office by
+caglarutkuguler (MIT). Ideas only; no code copied.
