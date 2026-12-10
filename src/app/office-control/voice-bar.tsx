@@ -263,6 +263,7 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
   const sourcesRef = useRef<AudioBufferSourceNode[]>([]);
   const heardRef = useRef("");
   const probeRef = useRef<string[]>([]);
+  const probeModeRef = useRef(false);
   const replyRef = useRef("");
   const snapshotRef = useRef("");
 
@@ -402,7 +403,15 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
       }
       if (name === "assign_task") {
         const raw = args as Record<string, unknown>;
-        let agentName = clean(raw.agent_name ?? raw.agent ?? raw.name ?? raw.code ?? raw.agent_code);
+        let agentName = clean(
+          raw.agent_name ??
+            raw.agentName ??
+            raw.agent ??
+            raw.name ??
+            raw.code ??
+            raw.agent_code ??
+            raw.agentCode,
+        );
         const title = clean(args.title);
         if (!agentName) {
           const hit = `${title}`.match(/\b([WE][0-9]{2})\b/i);
@@ -519,10 +528,10 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
     setLines([]);
     setStatus("preparing");
     const probeParam = new URLSearchParams(window.location.search).get("probe");
-    probeRef.current =
-      probeParam === "1"
-        ? ["إيه اللي واقف؟", "وزّع مهمة على A1 إنه يراجع تقرير اليوم"]
-        : [];
+    probeModeRef.current = probeParam === "1";
+    probeRef.current = probeModeRef.current
+      ? ["إيه اللي واقف؟", "وزّع مهمة على A1 إنه يراجع تقرير اليوم"]
+      : [];
     heardRef.current = "";
     replyRef.current = "";
     snapshotRef.current = "";
@@ -640,6 +649,9 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
           const responses = [];
           for (const call of message.toolCall.functionCalls) {
             const toolName = String(call.name ?? "");
+            if (probeModeRef.current) {
+              setProbeLines((prev) => [...prev, "وسائط " + toolName + ": " + JSON.stringify(call.args ?? {})]);
+            }
             const result = await runTool(toolName, call.args ?? {});
             setSteps((prev) => [...prev.slice(-5), { label: TOOL_LABEL[toolName] ?? "خطوة", result, at: Date.now() }]);
             setProbeLines((prev) => [...prev, "أداة " + (TOOL_LABEL[toolName] ?? "خطوة") + ": " + result]);
