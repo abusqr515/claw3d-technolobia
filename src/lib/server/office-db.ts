@@ -181,11 +181,24 @@ export const decideApproval = async (params: {
 }): Promise<{ id: string; status: string }> => {
   if (!UUID.test(params.id)) throw new OfficeDbError("bad approval id", 400, "invalid_id");
   const status = params.decision === "approve" ? "Approved" : "Rejected";
+  const currentUrl = `${officeDbBaseUrl()}/rest/v1/approval_requests?id=eq.${params.id}&status=eq.Pending&select=id,meta`;
+  const currentRes = await fetch(currentUrl, { headers: dbHeaders(), cache: "no-store" });
+  if (!currentRes.ok) throw await readFailure("read approval meta", currentRes);
+  const currentRows = (await currentRes.json()) as { id: string; meta?: unknown }[];
+  if (!Array.isArray(currentRows) || currentRows.length === 0) {
+    throw new OfficeDbError("approval already decided or missing", 409, "not_pending");
+  }
+  const currentMeta =
+    currentRows[0].meta && typeof currentRows[0].meta === "object" && !Array.isArray(currentRows[0].meta)
+      ? (currentRows[0].meta as Record<string, unknown>)
+      : {};
+  const decidedBy = officeOwnerEmail();
+  const nextMeta = decidedBy ? { ...currentMeta, decided_by: decidedBy } : currentMeta;
   const url = `${officeDbBaseUrl()}/rest/v1/approval_requests?id=eq.${params.id}&status=eq.Pending&select=id,status`;
   const res = await fetch(url, {
     method: "PATCH",
     headers: dbHeaders({ Prefer: "return=representation" }),
-    body: JSON.stringify({ status, decided_at: new Date().toISOString() }),
+    body: JSON.stringify({ status, decided_at: new Date().toISOString(), meta: nextMeta }),
   });
   if (!res.ok) throw await readFailure("decide approval", res);
   const rows = (await res.json()) as { id: string; status: string }[];

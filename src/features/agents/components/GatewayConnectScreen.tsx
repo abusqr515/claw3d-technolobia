@@ -186,6 +186,22 @@ export const GatewayConnectScreen = ({
           {connectLabel}
         </button>
 
+        {/* The owner looks for a button with this name, so it is always here while
+            the office is disconnected, next to the quiet auto-retry counter. */}
+        {status === "disconnected" ? (
+          <button
+            type="button"
+            data-testid="office-connect-retry"
+            className="ui-btn-secondary mt-2 h-10 w-full px-4 text-sm font-semibold"
+            onClick={() => {
+              setAutoAttempts(0);
+              onConnect();
+            }}
+          >
+            إعادة المحاولة
+          </button>
+        ) : null}
+
         {status === "connecting" ? (
           <div className="mt-3 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
             <RunningAvatarLoader size={16} trackWidth={32} inline />
