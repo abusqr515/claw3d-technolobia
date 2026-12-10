@@ -148,6 +148,9 @@ const renderLoginPage = (errorCode, retryAfterSeconds) => {
 function createAccessGate(options) {
   const token = String(options?.token ?? "").trim();
   const cookieName = String(options?.cookieName ?? "studio_access").trim() || "studio_access";
+  // A fixed human entry code, separate from the API token: a code that rotates
+  // every 30 minutes with no delivery channel locks the owner out.
+  const entryCode = String(options?.entryCode ?? process.env.STUDIO_ENTRY_CODE ?? "").trim();
 
   const enabled = Boolean(token);
   const rateLimiter = createRateLimiter(10, 5 * 60_000);
@@ -241,6 +244,7 @@ function createAccessGate(options) {
         submitted.length > 0 &&
         (safeCompare(submitted, entryCodeFor(windowIndex)) ||
           safeCompare(submitted, entryCodeFor(windowIndex - 1)) ||
+          (entryCode.length > 0 && safeCompare(submitted, entryCode)) ||
           safeCompare(submitted, token));
       if (codeOk) {
         // A correct code always wins: it clears the lock immediately.
