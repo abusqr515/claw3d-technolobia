@@ -84,11 +84,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, stored, reply: null, bus, pending: true }, { headers: NO_STORE });
     }
 
-    const history = (await readWaThread().catch(() => []))
-      .filter((row) => row.direction === "out")
-      .slice(-8)
-      .map((row) => ({ role: "user" as const, text: row.text }));
-    const answer = await askAdvisor({ text, history });
+    const answer = await askAdvisor({ text });
     if (!answer.ok) {
       return NextResponse.json(
         { ok: true, stored, reply: null, replyError: answer.reason, transport: answer.via },
