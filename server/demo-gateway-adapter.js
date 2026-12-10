@@ -9,6 +9,8 @@ const ADAPTER_HOST = process.env.DEMO_ADAPTER_HOST || "127.0.0.1";
 const MAIN_KEY = "main";
 const MODELS = [{ id: "demo/mock-office", name: "Mock Office", provider: "demo" }];
 
+// Display-only Arabic names and roles for the owner-facing office.
+// Agent ids are stable keys: they must not change.
 const agents = new Map([
   [
     "demo-orchestrator",
