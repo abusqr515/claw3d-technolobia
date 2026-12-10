@@ -24,8 +24,15 @@ const start = ({ localBase, token }) => {
         });
         if (res.ok) {
           const data = await res.json();
-          const command = data && (data.command || (data.id ? data : null));
-          if (command && command.id) {
+          const list = Array.isArray(data && data.commands)
+            ? data.commands
+            : data && data.command
+              ? [data.command]
+              : data && data.id
+                ? [data]
+                : [];
+          for (const command of list) {
+            if (!command || !command.id) continue;
             handled = true;
             let outcome = { ok: false, error: "exec_failed" };
             try {
