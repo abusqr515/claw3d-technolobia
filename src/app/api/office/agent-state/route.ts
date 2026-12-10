@@ -104,7 +104,10 @@ export async function POST(request: Request) {
       if (!insertRes.ok) {
         const detail = await insertRes.text().catch(() => "");
         console.warn(`[office-agent-state] insert failed: ${insertRes.status} ${detail.slice(0, 160)}`);
-        return NextResponse.json({ error: "insert_failed" }, { status: 502, headers: NO_STORE });
+        return NextResponse.json(
+          { error: "insert_failed", detail: detail.slice(0, 200) },
+          { status: 502, headers: NO_STORE },
+        );
       }
       rows = (await insertRes.json()) as Array<Record<string, unknown>>;
       if (!Array.isArray(rows) || rows.length === 0) {
