@@ -452,6 +452,23 @@ function createAccessGate(options) {
       return true;
     }
 
+    // قناة المنسق: المسارات التلاتة دي بس بتقبل هيدر x-coord-key بدل الكوكي،
+    // عشان المنسق يسحب ويرد من غير متصفح. باقي الموقع مقفول زي ما هو.
+    const coordPath =
+      entryUrl &&
+      (entryUrl.pathname === "/api/office/agent-inbox" ||
+        entryUrl.pathname === "/api/office/agent-reply" ||
+        entryUrl.pathname === "/api/office/agent-question");
+    if (coordPath) {
+      const expected = String(process.env.OFFICE_COORD_KEY || "").trim();
+      const provided = String(req.headers?.["x-coord-key"] || "").trim();
+      if (expected && provided && expected.length === provided.length) {
+        let diff = 0;
+        for (let i = 0; i < expected.length; i += 1) diff |= expected.charCodeAt(i) ^ provided.charCodeAt(i);
+        if (diff === 0) return false;
+      }
+    }
+
     const auth = getAuthState(req);
     if (!auth.authorized) {
       const statusCode = auth.limited ? 429 : 401;

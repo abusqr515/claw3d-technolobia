@@ -23,6 +23,38 @@ const OUTPUT_RATE = 24000;
 type Status = "idle" | "preparing" | "listening" | "speaking" | "error";
 type Line = { who: "owner" | "system"; text: string; at: number };
 
+const TOOL_LABEL: Record<string, string> = {
+  read_pending: "قراءة المعلّق",
+  decide_first: "قرار موافقة",
+  assign_task: "توزيع مهمة",
+  read_agents: "قراءة الوكلاء",
+  open_page: "فتح صفحة",
+  ask_engine: "نداء المحرك",
+  ask_coordinator: "سؤال المنسق",
+};
+
+const MEMORY_KEY = "office-voice-memory";
+type MemoryTurn = { q: string; a: string; at: number };
+
+const readMemory = (): MemoryTurn[] => {
+  try {
+    const raw = window.localStorage.getItem(MEMORY_KEY);
+    const parsed = raw ? (JSON.parse(raw) as MemoryTurn[]) : [];
+    return Array.isArray(parsed) ? parsed.slice(-6) : [];
+  } catch {
+    return [];
+  }
+};
+
+const writeMemory = (turn: MemoryTurn) => {
+  try {
+    const next = [...readMemory(), turn].slice(-6);
+    window.localStorage.setItem(MEMORY_KEY, JSON.stringify(next));
+  } catch {
+    /* التخزين المحلي مش متاح */
+  }
+};
+
 const STATUS_TEXT: Record<Status, string> = {
   idle: "اضغط واتكلم",
   preparing: "بيتصل…",
@@ -162,7 +194,7 @@ const TOOLS = [
   },
 ];
 
-const buildSystem = (snapshot: string): string =>
+const buildSystem = (snapshot: string, memory: MemoryTurn[] = []): string =>
   [
     "أنت وكيل مركز تحكم شركة تكنولوبيا، مربوط بقاعدة المكتب الحقيقية. المالك بيكلمك بصوته وأنت بتنفّذ.",
     "اتكلم بالعربية المصرية في جملة أو جملتين قصيرتين.",
@@ -171,7 +203,16 @@ const buildSystem = (snapshot: string): string =>
     "بعد نتيجة الأداة قول للمالك اللي حصل فعلًا من غير ما تخترع أرقام. لو الأداة رجّعت خطأ قول إنها ما نجحتش.",
     "ممنوع تقول إنك مش عندك معلومات أو مش قادر توصل. عندك بيانات وأدوات، استخدمها.",
     snapshot ? "بيانات المكتب دلوقتي:\n" + snapshot : "بيانات المكتب لسه ما وصلتش، استخدم الأدوات.",
-  ].join("\n");
+    memory.length
+      ? "آخر جلسة مع المالك (قراراته وتعليماته):\n" +
+        memory
+          .slice(-4)
+          .map((turn) => `س: ${turn.q} — ج: ${turn.a}`)
+          .join("\n")
+      : "",
+  ]
+    .filter((line) => line.length > 0)
+    .join("\n");
 
 const buildSnapshot = (state: unknown, needs: unknown, inbox: unknown = {}): string => {
   const agents = ((state as { agents?: Record<string, unknown>[] }).agents ?? []) as Record<string, unknown>[];
@@ -208,6 +249,7 @@ const buildSnapshot = (state: unknown, needs: unknown, inbox: unknown = {}): str
 export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page: "advisor" | "whatsapp") => void }) {
   const [status, setStatus] = useState<Status>("idle");
   const [probeLines, setProbeLines] = useState<string[]>([]);
+  const [steps, setSteps] = useState<Array<{ label: string; result: string; at: number }>>([]);
   const [lines, setLines] = useState<Line[]>([]);
   const [errorText, setErrorText] = useState("");
 
@@ -452,6 +494,7 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
     heardRef.current = "";
     replyRef.current = "";
     snapshotRef.current = "";
+    setSteps([]);
     try {
       try {
         const [stateRes, needsRes, inboxRes] = await Promise.all([
@@ -490,7 +533,7 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
                 responseModalities: ["AUDIO"],
                 speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: session.voice || "Aoede" } } },
               },
-              systemInstruction: { parts: [{ text: buildSystem(snapshotRef.current) }] },
+              systemInstruction: { parts: [{ text: buildSystem(snapshotRef.current, readMemory()) }] },
               tools: [{ functionDeclarations: TOOLS }],
               inputAudioTranscription: {},
               outputAudioTranscription: {},
@@ -548,9 +591,11 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
         if (message.toolCall?.functionCalls?.length) {
           const responses = [];
           for (const call of message.toolCall.functionCalls) {
-            const result = await runTool(String(call.name ?? ""), call.args ?? {});
+            const toolName = String(call.name ?? "");
+            const result = await runTool(toolName, call.args ?? {});
             push("system", result);
-            setProbeLines((prev) => [...prev, "أداة " + String(call.name ?? "") + ": " + result]);
+            setSteps((prev) => [...prev.slice(-5), { label: TOOL_LABEL[toolName] ?? "خطوة", result, at: Date.now() }]);
+            setProbeLines((prev) => [...prev, "أداة " + toolName + ": " + result]);
             responses.push({ id: call.id, name: call.name, response: { result } });
           }
           const live = socketRef.current;
@@ -564,10 +609,17 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
         if (!content) return;
         if (content.interrupted) {
           stopPlayback();
+          replyRef.current = "";
           setStatus("listening");
         }
         if (content.inputTranscription?.text) heardRef.current += content.inputTranscription.text;
         if (content.outputTranscription?.text) replyRef.current += content.outputTranscription.text;
+        if (content.turnComplete) {
+          const heard = clean(heardRef.current);
+          const reply = clean(replyRef.current);
+          if (heard && reply) writeMemory({ q: heard.slice(0, 200), a: reply.slice(0, 300), at: Date.now() });
+          setStatus("listening");
+        }
         if (content.modelTurn?.parts) {
           for (const part of content.modelTurn.parts) {
             if (part.inlineData?.data) {
@@ -655,6 +707,19 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
       </button>
       <p className="mt-2 text-[12px] font-bold text-[#9fd4ff]">{STATUS_TEXT[status]}</p>
       {errorText ? <p className="mt-1 text-[10px] text-[#ff9b9b]">{errorText}</p> : null}
+
+      {steps.length > 0 ? (
+        <ul className="hud-panel mt-2 w-full px-2 py-1 text-[10px] leading-5">
+          <li className="text-[10px] font-bold text-[#7fb6e6]">خطوات التنفيذ</li>
+          {steps.map((step, index) => (
+            <li key={`${step.at}-${index}`} className="flex gap-1 py-[2px]">
+              <span className="text-[#4f7fa8]">{arNum(index + 1)}.</span>
+              <span className="text-[#9fd4ff]">{step.label}</span>
+              <span className="text-[#7fe0a3]">— {step.result}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       {probeLines.length > 0 ? (
         <ul className="hud-panel mt-2 w-full px-2 py-1 text-[10px] leading-5 text-[#9fd4ff]">
