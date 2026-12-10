@@ -1,3 +1,4 @@
+import { requireStudioAuth } from "@/lib/server/studio-guard";
 import { NextResponse } from "next/server";
 
 import { restoreAgentStateLocally, trashAgentStateLocally } from "@/lib/agent-state/local";
@@ -35,6 +36,8 @@ const resolveAgentStateSshTarget = (): string | null => {
 };
 
 export async function POST(request: Request) {
+  const __guard = requireStudioAuth(request);
+  if (__guard) return __guard;
   try {
     const body = (await request.json()) as unknown;
     if (!body || typeof body !== "object") {
@@ -76,6 +79,8 @@ export async function POST(request: Request) {
 }
 
 export async function PUT(request: Request) {
+  const __guard = requireStudioAuth(request);
+  if (__guard) return __guard;
   try {
     const body = (await request.json()) as unknown;
     if (!body || typeof body !== "object") {

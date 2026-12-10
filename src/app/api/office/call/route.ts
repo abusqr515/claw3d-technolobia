@@ -1,3 +1,4 @@
+import { requireStudioAuth } from "@/lib/server/studio-guard";
 import { NextResponse } from "next/server";
 
 import { buildMockPhoneCallScenario } from "@/lib/office/call/mock";
@@ -16,6 +17,8 @@ const normalizeText = (value: string | null | undefined): string =>
   (value ?? "").replace(/\s+/g, " ").trim();
 
 export async function POST(request: Request) {
+  const __guard = requireStudioAuth(request);
+  if (__guard) return __guard;
   try {
     const body = (await request.json()) as PhoneCallRequestBody;
     const callee = normalizeText(body.callee);

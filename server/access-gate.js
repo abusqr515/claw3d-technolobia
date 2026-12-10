@@ -103,6 +103,24 @@ function createAccessGate(options) {
     return { authorized: false, limited: rateLimiter.isLimited(ip) };
   };
 
+  const logDenied = (req, statusCode, reason) => {
+    try {
+      const entry = {
+        event: "security_denied",
+        ts: new Date().toISOString(),
+        method: String(req.method || ""),
+        path: String(req.url || "").split("?")[0],
+        ip: resolveClientIp(req),
+        status: statusCode,
+        reason,
+      };
+      // stdout is collected by the host (Render) and is the audit trail.
+      console.warn(JSON.stringify(entry));
+    } catch {
+      /* logging must never break the request path */
+    }
+  };
+
   const handleHttp = (req, res) => {
     if (!enabled) return false;
 
@@ -147,6 +165,9 @@ function createAccessGate(options) {
     const auth = getAuthState(req);
     if (!auth.authorized) {
       const statusCode = auth.limited ? 429 : 401;
+      if (String(req.method || "GET").toUpperCase() !== "GET" && String(req.method || "").toUpperCase() !== "HEAD") {
+        logDenied(req, statusCode, auth.limited ? "rate_limited" : "no_studio_cookie");
+      }
       if (String(req.url || "/").startsWith("/api/")) {
         res.statusCode = statusCode;
         res.setHeader("Content-Type", "application/json");

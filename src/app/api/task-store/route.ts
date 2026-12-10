@@ -1,3 +1,4 @@
+import { requireStudioAuth } from "@/lib/server/studio-guard";
 import { isTaskBoardSource, isTaskBoardStatus } from "@/features/office/tasks/types";
 import { archiveSharedTask, listSharedTasks, upsertSharedTask } from "@/lib/tasks/shared-store";
 
@@ -23,6 +24,8 @@ export async function GET() {
 }
 
 export async function PUT(request: Request) {
+  const __guard = requireStudioAuth(request);
+  if (__guard) return __guard;
   let body: unknown;
   try {
     body = await request.json();
@@ -55,6 +58,8 @@ export async function PUT(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  const __guard = requireStudioAuth(request);
+  if (__guard) return __guard;
   let body: unknown;
   try {
     body = await request.json();

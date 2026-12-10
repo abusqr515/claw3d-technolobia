@@ -1,3 +1,4 @@
+import { requireStudioAuth } from "@/lib/server/studio-guard";
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
@@ -69,6 +70,8 @@ const normalizeMethod = (value: unknown): "GET" | "POST" => {
 };
 
 export async function POST(request: Request) {
+  const __guard = requireStudioAuth(request);
+  if (__guard) return __guard;
   let payload;
   try {
     payload = (await request.json()) as CustomRuntimeRequestBody;

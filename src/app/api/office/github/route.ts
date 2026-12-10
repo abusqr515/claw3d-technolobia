@@ -1,3 +1,4 @@
+import { requireStudioAuth } from "@/lib/server/studio-guard";
 import { NextResponse } from "next/server";
 
 import {
@@ -51,6 +52,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const __guard = requireStudioAuth(request);
+  if (__guard) return __guard;
   try {
     const body = (await request.json()) as ReviewRequestBody;
     const repo = typeof body.repo === "string" ? body.repo.trim() : "";

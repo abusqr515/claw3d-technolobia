@@ -1,3 +1,4 @@
+import { requireStudioAuth } from "@/lib/server/studio-guard";
 import { NextResponse } from "next/server";
 import {
   deriveRemoteLayoutUrlFromPresenceUrl,
@@ -98,6 +99,8 @@ export async function GET(request: Request) {
 }
 
 export async function PUT(request: Request) {
+  const __guard = requireStudioAuth(request);
+  if (__guard) return __guard;
   try {
     const body = (await request.json()) as { snapshot?: unknown };
     const snapshot = normalizeOfficeLayoutSnapshot(body.snapshot, "");

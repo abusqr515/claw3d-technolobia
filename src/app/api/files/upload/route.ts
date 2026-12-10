@@ -1,3 +1,4 @@
+import { requireStudioAuth } from "@/lib/server/studio-guard";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -83,6 +84,8 @@ const resolveUploadContentType = (file: File): string | null => {
 };
 
 export async function POST(request: Request) {
+  const __guard = requireStudioAuth(request);
+  if (__guard) return __guard;
   try {
     const formData = await request.formData();
     const file = formData.get("file");

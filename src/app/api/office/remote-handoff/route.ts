@@ -1,3 +1,4 @@
+import { requireStudioAuth } from "@/lib/server/studio-guard";
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { NodeGatewayClient } from "@/lib/gateway/nodeGatewayClient";
@@ -12,6 +13,8 @@ const stripRemoteAgentPrefix = (agentId: string) =>
   agentId.startsWith("remote:") ? agentId.slice("remote:".length) : agentId;
 
 export async function POST(request: Request) {
+  const __guard = requireStudioAuth(request);
+  if (__guard) return __guard;
   const gatewayClient = new NodeGatewayClient();
   try {
     const body = (await request.json()) as {

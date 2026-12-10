@@ -1,3 +1,4 @@
+import { requireStudioAuth } from "@/lib/server/studio-guard";
 import { NextResponse } from "next/server";
 
 import { isLikelyLocalGatewayUrl } from "@/lib/gateway/local-gateway";
@@ -58,6 +59,8 @@ const normalizeRemoveRequest = (body: unknown): SkillRemoveRequest => {
 };
 
 export async function POST(request: Request) {
+  const __guard = requireStudioAuth(request);
+  if (__guard) return __guard;
   try {
     const body = (await request.json()) as unknown;
     const removeRequest = normalizeRemoveRequest(body);

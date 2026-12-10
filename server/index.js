@@ -114,16 +114,33 @@ async function main() {
 
   const httpsCert = useHttps ? await generateHttpsCert() : null;
 
+  // Public liveness probe: answers 200 {"ok":true} and nothing else, so the
+  // service can be monitored without the studio access token. It is checked
+  // before the access gate and never touches app data.
+  const healthz = (req, res) => {
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      res.statusCode = 405;
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      res.end(JSON.stringify({ error: "method_not_allowed" }));
+      return true;
+    }
+    res.statusCode = 200;
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.setHeader("Cache-Control", "no-store");
+    res.end(JSON.stringify({ ok: true }));
+    return true;
+  };
+
+  const serve = (req, res) => {
+    if (resolvePathname(req.url) === "/healthz") {
+      if (healthz(req, res)) return;
+    }
+    if (accessGate.handleHttp(req, res)) return;
+    handle(req, res);
+  };
+
   const createServer = () =>
-    useHttps
-      ? https.createServer(httpsCert, (req, res) => {
-          if (accessGate.handleHttp(req, res)) return;
-          handle(req, res);
-        })
-      : http.createServer((req, res) => {
-          if (accessGate.handleHttp(req, res)) return;
-          handle(req, res);
-        });
+    useHttps ? https.createServer(httpsCert, serve) : http.createServer(serve);
 
   const servers = hostnames.map(() => createServer());
 

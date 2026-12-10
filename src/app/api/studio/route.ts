@@ -1,3 +1,4 @@
+import { requireStudioAuth } from "@/lib/server/studio-guard";
 import { NextResponse } from "next/server";
 
 import {
@@ -38,6 +39,8 @@ export async function GET() {
 }
 
 export async function PUT(request: Request) {
+  const __guard = requireStudioAuth(request);
+  if (__guard) return __guard;
   try {
     const rawBody = await request.text();
     if (!rawBody.trim()) {

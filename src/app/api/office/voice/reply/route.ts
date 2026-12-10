@@ -1,3 +1,4 @@
+import { requireStudioAuth } from "@/lib/server/studio-guard";
 import { NextResponse } from "next/server";
 import { synthesizeVoiceReply, type VoiceReplyProvider } from "@/lib/voiceReply/provider";
 
@@ -13,6 +14,8 @@ type VoiceReplyRequestBody = {
 const MAX_REPLY_CHARS = 5_000;
 
 export async function POST(request: Request) {
+  const __guard = requireStudioAuth(request);
+  if (__guard) return __guard;
   try {
     const body = (await request.json()) as VoiceReplyRequestBody;
     const text = typeof body.text === "string" ? body.text.replace(/\s+/g, " ").trim() : "";

@@ -1,3 +1,4 @@
+import { requireStudioAuth } from "@/lib/server/studio-guard";
 import { NextResponse } from "next/server";
 
 import { listOfficeVersions, publishOfficeVersion } from "@/lib/office/store";
@@ -7,6 +8,8 @@ export const runtime = "nodejs";
 const asString = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 
 export async function PUT(request: Request) {
+  const __guard = requireStudioAuth(request);
+  if (__guard) return __guard;
   try {
     const body = (await request.json()) as Record<string, unknown>;
     const workspaceId = asString(body.workspaceId) || "default";

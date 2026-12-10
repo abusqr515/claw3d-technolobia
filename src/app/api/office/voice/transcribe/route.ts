@@ -1,3 +1,4 @@
+import { requireStudioAuth } from "@/lib/server/studio-guard";
 import { NextResponse } from "next/server";
 
 import { transcribeVoiceWithOpenClaw } from "@/lib/openclaw/voiceTranscription";
@@ -7,6 +8,8 @@ export const runtime = "nodejs";
 export const MAX_VOICE_UPLOAD_BYTES = 20 * 1024 * 1024;
 
 export async function POST(request: Request) {
+  const __guard = requireStudioAuth(request);
+  if (__guard) return __guard;
   try {
     // ── Early size check via Content-Length ──────────────────────────────────
     // Reject obviously-oversized uploads BEFORE buffering any request body
