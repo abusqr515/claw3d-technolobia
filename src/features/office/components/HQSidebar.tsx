@@ -174,7 +174,7 @@ export function HQSidebar({
             <div
               role="tablist"
               aria-label="لوحة المقر"
-              className="grid grid-cols-6 border-b border-cyan-500/15"
+              className="grid grid-cols-3 border-b border-cyan-500/15"
             >
               {PRIMARY_TABS.map((tab) => {
                 const isActive = tab === activeTab;
