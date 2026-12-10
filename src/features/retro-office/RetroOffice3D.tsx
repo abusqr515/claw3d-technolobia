@@ -6125,7 +6125,7 @@ export function RetroOffice3D({
       {!readOnly && !immersiveOverlayActive ? (
         <div className="absolute top-10 left-1/2 z-20 -translate-x-1/2 max-md:top-[calc(env(safe-area-inset-top,0px)+7rem)]">
           <div className="flex items-center gap-2 rounded-full border border-amber-900/25 bg-[#1c1610]/92 px-2 py-2 shadow-lg backdrop-blur-sm">
-            <div className="flex items-center -space-x-1.5 max-md:hidden">
+            <div className="flex items-center gap-2 max-md:hidden">
               {compactRosterAgents.map((agent) => {
                 const status = agentStatusLookup[agent.id];
                 const isError = status?.isError ?? agent.status === "error";

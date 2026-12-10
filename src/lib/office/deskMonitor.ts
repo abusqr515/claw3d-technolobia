@@ -232,8 +232,8 @@ const summarizeMode = (params: {
   if (agent.status === "error") {
     return {
       mode: "error",
-      title: "Run error",
-      subtitle: agent.latestPreview ?? "The agent hit an error.",
+      title: "خطأ في التشغيل",
+      subtitle: agent.latestPreview ?? "الموظف واجه خطأ.",
     };
   }
   if (browserUrl) {
@@ -245,15 +245,15 @@ const summarizeMode = (params: {
     }
     return {
       mode: "browser",
-      title: "Browsing",
+      title: "بيتصفح",
       subtitle: hostname,
     };
   }
   if (agent.awaitingUserInput) {
     return {
       mode: "waiting",
-      title: "Waiting",
-      subtitle: agent.latestPreview ?? "Waiting for the next instruction.",
+      title: "منتظر",
+      subtitle: agent.latestPreview ?? "منتظر التعليمات الجاية.",
     };
   }
   if (
@@ -264,14 +264,14 @@ const summarizeMode = (params: {
   ) {
     return {
       mode: "coding",
-      title: "Working",
-      subtitle: agent.latestPreview ?? "Live agent activity.",
+      title: "شغال",
+      subtitle: agent.latestPreview ?? "نشاط مباشر.",
     };
   }
   return {
     mode: "idle",
-    title: "Idle",
-    subtitle: agent.latestPreview ?? "No recent live activity.",
+    title: "خامل",
+    subtitle: agent.latestPreview ?? "مفيش نشاط حديث.",
   };
 };
 

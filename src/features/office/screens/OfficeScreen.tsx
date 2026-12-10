@@ -601,7 +601,14 @@ const mapRemotePresenceAgentToOffice = (agent: {
   return {
     id: stableId,
     name: agent.name || "Unknown",
-    subtitle: agent.role?.trim() ? agent.role.trim() : null,
+    // Keep the employee code and the Arabic role; the provider name in between is a foreign product name.
+    subtitle: agent.role?.trim()
+      ? agent.role
+          .split("·")
+          .map((part) => part.trim())
+          .filter((part, index) => (index === 0 && /^E\d+$/.test(part)) || /[\u0600-\u06FF]/.test(part))
+          .join(" · ") || null
+      : null,
     status: agent.state === "error" ? "error" : isWorking ? "working" : "idle",
     color: stringToColor(stableId),
     item: getDeterministicItem(stableId),
