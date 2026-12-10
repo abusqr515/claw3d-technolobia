@@ -399,11 +399,12 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
         return decision === "approve" ? "اتوافق على الطلب الأول واتكتب في القاعدة." : "اترفض الطلب الأول واتكتب في القاعدة.";
       }
       if (name === "assign_task") {
-        const agentName = String(args.agent_name ?? "");
+        const agentName = clean(args.agent_name);
         const title = clean(args.title);
         if (!title) return "المهمة فاضية، محتاج نص المهمة.";
+        if (!agentName) return "محتاج اسم الوكيل اللي هوزّع عليه المهمة.";
         const code = await resolveAgent(agentName);
-        if (!code) return `مالقيتش وكيل اسمه ${clean(agentName)}.`;
+        if (!code) return `مالقيتش وكيل اسمه ${agentName}.`;
         const res = await fetch("/api/office/tasks", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -412,7 +413,20 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
         const data = (await res.json().catch(() => ({}))) as { task?: { title?: string } };
         if (!res.ok || !data.task) return "المهمة مااتكتبتش في القاعدة.";
         onAction();
-        return `المهمة اتكتبت في القاعدة للوكيل ${clean(agentName)} وقريناها.`;
+        let shown = agentName;
+        try {
+          const stateRes = await fetch("/api/office/state", { cache: "no-store" });
+          if (stateRes.ok) {
+            const stateData = (await stateRes.json()) as { agents?: Record<string, unknown>[] };
+            const row = (stateData.agents ?? []).find(
+              (item) => String(item.agent_code ?? "").replace(/\s+/g, "").toUpperCase() === code,
+            );
+            shown = clean(row?.name_ar ?? row?.name) || shown;
+          }
+        } catch {
+          shown = agentName;
+        }
+        return `المهمة اتكتبت في القاعدة للوكيل ${shown} وقريناها.`;
       }
       if (name === "read_agents") {
         const res = await fetch("/api/office/state", { cache: "no-store" });
