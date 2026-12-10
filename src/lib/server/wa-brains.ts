@@ -51,6 +51,7 @@ const mintSession = async (): Promise<Session> => {
 const askLive = async (params: { text: string; session: Session }): Promise<string> => {
   const url = `${params.session.endpoint}?access_token=${encodeURIComponent(params.session.token)}`;
   const socket = new WebSocket(url);
+  socket.binaryType = "arraybuffer";
   const chunks: string[] = [];
   const done = new Promise<string>((resolve, reject) => {
     const finish = (value: string) => {
@@ -74,10 +75,17 @@ const askLive = async (params: { text: string; session: Session }): Promise<stri
         }),
       );
     });
-    socket.addEventListener("message", (event) => {
+    socket.addEventListener("message", async (event) => {
+      // في Node الويب سوكيت بيبعت Blob أو ArrayBuffer، مش نص.
+      const raw =
+        typeof event.data === "string"
+          ? event.data
+          : event.data instanceof ArrayBuffer
+            ? new TextDecoder().decode(event.data)
+            : await (event.data as Blob).text();
       let payload: Record<string, unknown> = {};
       try {
-        payload = JSON.parse(String(event.data)) as Record<string, unknown>;
+        payload = JSON.parse(raw) as Record<string, unknown>;
       } catch {
         return;
       }
