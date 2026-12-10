@@ -6169,7 +6169,7 @@ export function RetroOffice3D({
                         {mood.emoji}
                       </span>
                     ) : null}
-                    <span>{getAgentInitials(agent.name)}</span>
+                    <span>{/^E\d+$/.test((agent.subtitle ?? "").split("·")[0]?.trim() ?? "") ? (agent.subtitle ?? "").split("·")[0].trim() : getAgentInitials(agent.name)}</span>
                     <span
                       className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border border-[#1c1610] ${dotClass}`}
                     />
