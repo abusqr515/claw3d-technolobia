@@ -52,8 +52,6 @@ const dayOf = (iso: string): string => {
   return date.toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "long" });
 };
 
-const initials = (name: string): string => (name.trim().charAt(0) || "م").toUpperCase();
-
 export default function OfficeWhatsAppPage() {
   const [data, setData] = useState<ThreadResponse | null>(null);
   const [brainId, setBrainId] = useState<string>("");
@@ -170,8 +168,10 @@ export default function OfficeWhatsAppPage() {
         <a href="/office-pixel" className="rounded-full p-2 text-[#aebac1] hover:bg-[#2a3942]" aria-label="رجوع">
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor"><path d="M12.7 4.3a1 1 0 0 1 0 1.4L7.4 11H20a1 1 0 0 1 0 2H7.4l5.3 5.3a1 1 0 1 1-1.4 1.4l-7-7a1 1 0 0 1 0-1.4l7-7a1 1 0 0 1 1.4 0Z" transform="scale(-1,1) translate(-24,0)"/></svg>
         </a>
-        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#2a3942] text-sm font-semibold text-[#d1d7db]">
-          {initials(brain?.name ?? "م")}
+        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#2a3942] text-[#d1d7db]">
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true">
+            <path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 1.8c-3.9 0-7.2 2.2-7.2 4.9 0 .7.6 1.3 1.3 1.3h11.8c.7 0 1.3-.6 1.3-1.3 0-2.7-3.3-4.9-7.2-4.9Z" />
+          </svg>
         </div>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{brain?.name ?? "نافذة المكتب"}</p>
