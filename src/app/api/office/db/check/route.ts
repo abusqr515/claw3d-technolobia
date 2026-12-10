@@ -52,7 +52,7 @@ export async function GET(request: Request) {
     const insertRes = await fetch(`${base}/rest/v1/office_tasks`, {
       method: "POST",
       headers: headers({ Prefer: "return=representation" }),
-      body: JSON.stringify({ title, status: "test", agent_code: "W01", payload: { test: true, round } }),
+      body: JSON.stringify({ title, status: "Ready", agent_code: "W01", payload: { test: true, round } }),
       cache: "no-store",
     });
     let inserted: Row | null = null;
@@ -73,13 +73,13 @@ export async function GET(request: Request) {
       });
       if (readRes.ok) {
         const rows = (await readRes.json()) as Row[];
-        matchInsert = rows[0]?.title === title && rows[0]?.status === "test";
+        matchInsert = rows[0]?.title === title && rows[0]?.status === "Ready";
       }
 
       const updateRes = await fetch(`${base}/rest/v1/office_tasks?id=eq.${id}`, {
         method: "PATCH",
         headers: headers({ Prefer: "return=representation" }),
-        body: JSON.stringify({ status: "done" }),
+        body: JSON.stringify({ status: "Done" }),
         cache: "no-store",
       });
       updateStatus = updateRes.status;
@@ -90,7 +90,7 @@ export async function GET(request: Request) {
       });
       if (backRes.ok) {
         const rows = (await backRes.json()) as Row[];
-        matchUpdate = rows[0]?.status === "done";
+        matchUpdate = rows[0]?.status === "Done";
       }
     }
 
