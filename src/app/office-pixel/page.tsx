@@ -1,21 +1,24 @@
 "use client";
 
 /**
- * مكتب تكنولوبيا بالبكسل — معاينة على staging.
+ * مقر تكنولوبيا — المشهد البكسلي.
  *
- * الشكل مستوحى من Cubicle (MIT، © 2026 Çağlar Utku Güler)، وفكرتين من AgentFloor
- * (سطر حالة لايف + توزيع مهمة) وفكرتين من Pixel Office (شريط تقدم، كارت الموافقة)
- * وفقاعة الكلام/الموافقة من TaskVille. كل الكود مكتوب عندنا من الصفر؛ الإسناد في
- * THIRD_PARTY_NOTICES.md.
+ * المشهد نفسه هو Cubicle الأصلي (MIT، © 2026 Çağlar Utku Güler) زي ما هو، منسوخ
+ * في public/cubicle/ ومقدَّم من نفس الخدمة: الأرضية والمكاتب والشخصيات والحركة
+ * كلها بترسمه هو، مش بديل عندنا. الصفحة دي بتعمل حاجتين بس فوقه:
  *
- * البيانات كلها حقيقية: /api/office/presence (الوكلاء)، /api/office/needs-you
- * (طلبات الموافقة)، /api/office/state (agents_state و office_tasks).
- * أي حاجة مش موصولة مكتوب عليها «غير موصول» أو «غير مقيس». مفيش صفوف تجريبية.
+ * ١. تغذّي /api/feed ببيانات القاعدة الحقيقية (agents_state و office_tasks
+ *    و approval_requests)، والـfeed ده Cubicle بيقراه كل ٤ ثواني.
+ * ٢. تحط لوحة «مستني موافقتك» طبقة فوق المشهد، بطلبات حقيقية والقرار بيتكتب
+ *    في القاعدة فعلًا.
+ *
+ * صفر نص لاتيني على الشاشة، واتجاه من اليمين لليسار، ومصمّم على ٣٩٠ بكسل الأول.
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-type PresenceAgent = { agentId?: string; name?: string; role?: string; state?: string };
+type FeedAgent = { id: string; name: string; role?: string; status?: string; task?: string };
+type Feed = { company?: string; agents?: FeedAgent[] };
 type ApprovalRow = {
   id: string;
   agent_code?: string | null;
@@ -23,411 +26,180 @@ type ApprovalRow = {
   status?: string | null;
   summary?: string | null;
 };
-type Row = Record<string, unknown>;
 
 const AR_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
-const toArabicDigits = (value: string | number): string =>
-  String(value).replace(/[0-9]/g, (d) => AR_DIGITS[Number(d)]);
+const ar = (value: string | number): string => String(value).replace(/[0-9]/g, (d) => AR_DIGITS[Number(d)]);
 
-const ARABIC = /[\u0600-\u06FF]/;
-const LATIN_WORD = /[A-Za-z][A-Za-z0-9_.\-]*/g;
-
-/** أسماء منتجات أو مفاتيح أجنبية معروفة → وصف عربي واضح. */
-const FOREIGN_WORDS: Record<string, string> = {
-  MASTER_RULES: "قواعد التشغيل",
-  GEMINI: "محرك الكتابة",
-  GROQ: "محرك سريع",
-  COHERE: "محرك تحليل",
-  OPENROUTER: "محرك توجيه",
-  CLOUDFLARE: "شبكة النشر",
-  WORKERS: "خدمة النشر",
-  AI: "ذكاء",
-  API: "واجهة",
+const STATE_LABEL: Record<string, string> = {
+  running: "شغال",
+  waiting: "مستني موافقة",
+  error: "واقف",
+  idle: "متاح",
+  paused: "مرتاح",
 };
-
-const arabicOnly = (text: string): string => {
-  if (!text) return "";
-  const replaced = text.replace(LATIN_WORD, (word) => {
-    const hit = FOREIGN_WORDS[word.toUpperCase()];
-    return hit ? ` ${hit} ` : " ";
-  });
-  return replaced.replace(/\s{2,}/g, " ").replace(/\s([،.:؛])/g, "$1").trim();
-};
-
-const arabicRole = (role: string): string =>
-  role
-    .split("·")
-    .map((part) => arabicOnly(part.trim()))
-    .filter((part) => part && ARABIC.test(part))
-    .join(" · ");
-
-const codeOf = (raw: unknown, index = 0): string => {
-  const text = String(raw ?? "").trim();
-  const code = codeFromRaw(text);
-  if (code) return code;
-  const digits = text.replace(/[^0-9]/g, "");
-  if (/^\d{1,3}$/.test(digits)) return toArabicDigits(digits.padStart(2, "0"));
-  return toArabicDigits(index + 1);
-};
-
-const STATE_MAP: { words: string[]; label: string; tone: string }[] = [
-  { words: ["idle", "ready", "online", "available"], label: "متاح", tone: "text-[#7ee7e0]" },
-  { words: ["working", "busy", "running", "active"], label: "يعمل", tone: "text-[#8ce0a0]" },
-  { words: ["thinking", "planning", "reasoning"], label: "مفكر", tone: "text-[#f5b041]" },
-  { words: ["blocked", "stuck", "error", "failed"], label: "معلق", tone: "text-[#f0a3a3]" },
-  { words: ["waiting", "awaiting", "pending", "needs_owner"], label: "ينتظر", tone: "text-[#c9a7f5]" },
-  { words: ["offline", "stopped"], label: "متوقف", tone: "text-[#93a9b8]" },
-];
-
-const stateOf = (raw: unknown): { label: string; tone: string } => {
-  const value = String(raw ?? "").toLowerCase();
-  for (const entry of STATE_MAP) {
-    if (entry.words.some((word) => value.includes(word))) return { label: entry.label, tone: entry.tone };
-  }
-  return { label: "غير معروف", tone: "text-[#93a9b8]" };
-};
-
-const pick = (row: Row | undefined, keys: string[]): string => {
-  if (!row) return "";
-  for (const key of keys) {
-    const value = row[key];
-    if (typeof value === "string" && value.trim()) return value.trim();
-    if (typeof value === "number") return String(value);
-  }
-  return "";
-};
-
-const pickNumber = (row: Row | undefined, keys: string[]): number | null => {
-  if (!row) return null;
-  for (const key of keys) {
-    const value = row[key];
-    if (typeof value === "number" && Number.isFinite(value)) return Math.max(0, Math.min(100, value));
-    if (typeof value === "string" && /^\d+(\.\d+)?$/.test(value.trim())) {
-      return Math.max(0, Math.min(100, Number(value)));
-    }
-  }
-  return null;
-};
-
-/** كود واضح بس: حرف السلسلة + ١–٣ أرقام، بالعربي عشان صفر لاتيني. */
-/** بيشيل الأقواس الفاضية اللي بتفضل بعد ما نشيل كلمة أجنبية. */
-const tidy = (text: string): string =>
-  text
-    .replace(/\(\s*\)/g, " ")
-    .replace(/\[\s*\]/g, " ")
-    .replace(/\s{2,}/g, " ")
-    .trim();
-
-const seriesLetter = (raw: string): string => {
-  const upper = raw.toUpperCase();
-  if (upper.startsWith("W")) return "و";
-  if (upper.startsWith("E")) return "هـ";
-  return "";
-};
-
-const codeFromRaw = (raw: string): string => {
-  const match = raw.match(/^([A-Za-z]{0,2})[^0-9]*(\d{1,3})$/);
-  if (!match) return "";
-  const letter = seriesLetter(raw);
-  const digits = toArabicDigits(match[2].padStart(2, "0"));
-  return letter ? `${digits} ${letter}` : digits;
-};
-
-const rowCode = (row: Row): string => codeFromRaw(pick(row, ["agent_code", "agent_key", "agentCode", "code"]));
-
-function Desk({
-  agent,
-  index,
-}: {
-  agent: { code: string; name: string; role: string; state: string; line: string; progress: number | null; liveHref?: string };
-  index: number;
-}) {
-  const skin = ["#e8b98a", "#c98f5f", "#f0c9a0", "#b87a4e"][index % 4];
-  const shirt = ["#2f9e8f", "#3b6fa0", "#8a5fb0", "#b0653f"][index % 4];
-  const state = stateOf(agent.state);
-
-  return (
-    <li className="relative flex flex-col gap-2 rounded-2xl border border-[#1d3b46] bg-[#071821] p-2.5">
-      <div className="flex items-center justify-between gap-2">
-        {agent.code ? (
-          <span className="flex h-6 min-w-6 items-center justify-center rounded-md border border-[#24586a] bg-[#08242e] px-1 text-[10px] text-[#7ee7e0]">
-            {agent.code}
-          </span>
-        ) : (
-          <span className="text-[10px] text-[#7ee7e0]">صوت</span>
-        )}
-        <span className={`text-[10px] ${state.tone}`}>{state.label}</span>
-      </div>
-
-      <div className="mx-auto flex h-[56px] w-[52px] flex-col items-center justify-end" aria-hidden="true">
-        <div className="h-3 w-3 rounded-[2px]" style={{ background: skin }} />
-        <div className="mt-[2px] h-5 w-6 rounded-[3px]" style={{ background: shirt }} />
-        <div className="mt-[2px] flex gap-[2px]">
-          <span className="h-2 w-2 rounded-[1px]" style={{ background: "#1b2a33" }} />
-          <span className="h-2 w-2 rounded-[1px]" style={{ background: "#1b2a33" }} />
-        </div>
-        <div className="mt-[3px] h-[6px] w-[46px] rounded-[2px]" style={{ background: "#6b4a2f" }} />
-        <div className="h-[10px] w-[8px] rounded-[1px]" style={{ background: "#4a3320" }} />
-      </div>
-
-      <div className="min-w-0">
-        <p className="truncate text-[12px] font-medium text-[#e2f1f8]">{agent.name}</p>
-        {agent.role ? <p className="mt-0.5 line-clamp-2 text-[10px] leading-4 text-[#8fb0c1]">{agent.role}</p> : null}
-      </div>
-
-      {agent.liveHref ? (
-        <a
-          href={agent.liveHref}
-          className="flex min-h-[36px] items-center justify-center rounded-xl border border-[#24586a] bg-[#08242e] text-[11px] text-[#7ee7e0]"
-        >
-          المستشار بيتكلم
-        </a>
-      ) : null}
-
-      <div>
-        <div className="h-[6px] w-full overflow-hidden rounded-full bg-[#0d2630]">
-          <div
-            className="h-full rounded-full bg-[#2f9e8f]"
-            style={{ width: agent.progress === null ? "0%" : `${agent.progress}%` }}
-          />
-        </div>
-        <p className="mt-1 text-[9px] text-[#5f8296]">
-          {agent.progress === null ? "التقدم غير مقيس" : `التقدم ${toArabicDigits(agent.progress)}٪`}
-        </p>
-      </div>
-    </li>
-  );
-}
 
 export default function OfficePixelPage() {
-  const [agents, setAgents] = useState<PresenceAgent[] | null>(null);
-  const [stateRows, setStateRows] = useState<Row[] | null>(null);
-  const [taskRows, setTaskRows] = useState<Row[] | null>(null);
-  const [stateAvailable, setStateAvailable] = useState(false);
-  const [approvals, setApprovals] = useState<ApprovalRow[] | null>(null);
+  const [feed, setFeed] = useState<Feed>({ agents: [] });
+  const [rows, setRows] = useState<ApprovalRow[]>([]);
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [note, setNote] = useState("");
 
-  const load = useCallback(async () => {
+  const loadFeed = useCallback(async () => {
     try {
-      const res = await fetch("/api/office/presence?source=remote", { headers: { accept: "application/json" }, cache: "no-store" });
-      const body = (await res.json()) as { agents?: PresenceAgent[] };
-      setAgents(Array.isArray(body.agents) ? body.agents : []);
+      const res = await fetch("/api/feed", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as Feed;
+      setFeed({ company: data.company, agents: Array.isArray(data.agents) ? data.agents : [] });
     } catch {
-      setAgents([]);
+      /* keep the last good roster rather than an empty office */
     }
+  }, []);
+
+  const loadApprovals = useCallback(async () => {
     try {
-      const res = await fetch("/api/office/state", { headers: { accept: "application/json" }, cache: "no-store" });
-      const body = (await res.json()) as { available?: boolean; agents?: Row[]; tasks?: Row[] };
-      setStateAvailable(Boolean(body.available));
-      if (Array.isArray(body.agents) && body.agents.length > 0) setStateRows(body.agents);
-      else setStateRows((prev) => prev ?? []);
-      if (Array.isArray(body.tasks)) setTaskRows(body.tasks);
+      const res = await fetch("/api/office/needs-you", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as { rows?: ApprovalRow[] };
+      setRows(Array.isArray(data.rows) ? data.rows : []);
     } catch {
-      setStateAvailable(false);
-      setStateRows([]);
-      setTaskRows([]);
-    }
-    try {
-      const res = await fetch("/api/office/needs-you", { headers: { accept: "application/json" }, cache: "no-store" });
-      const body = (await res.json()) as { rows?: ApprovalRow[] };
-      setApprovals(Array.isArray(body.rows) ? body.rows : []);
-    } catch {
-      setApprovals([]);
+      /* same: never blank a list that was already right */
     }
   }, []);
 
   useEffect(() => {
-    load();
-    const timer = setInterval(load, 20000);
-    return () => clearInterval(timer);
-  }, [load]);
+    void loadFeed();
+    void loadApprovals();
+    const feedTimer = setInterval(loadFeed, 8000);
+    const approvalTimer = setInterval(loadApprovals, 20000);
+    return () => {
+      clearInterval(feedTimer);
+      clearInterval(approvalTimer);
+    };
+  }, [loadFeed, loadApprovals]);
 
-  const stateByCode = useMemo(() => {
-    const map = new Map<string, Row>();
-    (stateRows ?? []).forEach((row) => {
-      const code = rowCode(row);
-      if (code) map.set(code, row);
-    });
+  const decide = useCallback(
+    async (id: string, decision: "approve" | "reject") => {
+      setBusy(id);
+      setNote("");
+      try {
+        const res = await fetch("/api/office/needs-you", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id, decision }),
+        });
+        if (!res.ok) {
+          setNote("القرار ماوصلش للقاعدة. جرّب تاني.");
+        } else {
+          setNote(decision === "approve" ? "تمت الموافقة" : "تم الرفض");
+          await loadApprovals();
+          await loadFeed();
+        }
+      } catch {
+        setNote("القرار ماوصلش للقاعدة. جرّب تاني.");
+      } finally {
+        setBusy(null);
+      }
+    },
+    [loadApprovals, loadFeed],
+  );
+
+  const byCode = useMemo(() => {
+    const map = new Map<string, FeedAgent>();
+    for (const agent of feed.agents ?? []) map.set(agent.id.toUpperCase(), agent);
     return map;
-  }, [stateRows]);
+  }, [feed]);
 
-  const desks = useMemo(() => {
-    const fromState = (stateRows ?? []).map((row) => {
-      const code = rowCode(row);
-      const live = pick(row, ["current_task", "currentTask", "activity", "current_action", "task", "summary", "last_action"]);
-      return {
-        code,
-        name: tidy(arabicOnly(pick(row, ["name_ar", "name", "agent_name"]))) || "بدون اسم",
-        role: tidy(arabicOnly(pick(row, ["role_ar", "role", "role_title"]))),
-        state: pick(row, ["status", "state", "agent_state"]),
-        line: arabicOnly(live),
-        progress: pickNumber(row, ["progress", "progress_pct", "percent", "completion"]),
-        liveHref: undefined as string | undefined,
-      };
-    });
-    const known = new Set(fromState.map((desk) => desk.code).filter(Boolean));
-    const fromPresence = (agents ?? [])
-      .map((agent, index) => {
-        const code = codeOf(agent.agentId, index);
-        return {
-          code,
-          name: arabicOnly((agent.name ?? "").trim()) || `موظف ${code}`,
-          role: arabicRole(agent.role ?? ""),
-          state: agent.state ?? "",
-          line: "",
-          progress: null as number | null,
-          liveHref: undefined as string | undefined,
-        };
-      })
-      .filter((desk) => !known.has(desk.code));
-    const weight = (state: string) => {
-      const label = stateOf(state).label;
-      if (label === "ينتظر") return 0;
-      if (label === "يعمل") return 1;
-      if (label === "مفكر") return 2;
-      if (label === "معلق") return 3;
-      return 4;
-    };
-    const advisor = {
-      code: "",
-      name: "المستشار",
-      role: "مستشار القرار · بيتكلم صوت مباشر",
-      state: "idle",
-      line: "",
-      progress: null as number | null,
-      liveHref: "/advisor-live" as string | undefined,
-    };
-    const all = [advisor, ...fromState.filter((desk) => desk.code), ...fromPresence];
-    for (const desk of all) {
-      if (!desk.liveHref && (/مستشار/.test(desk.name) || /مستشار/.test(desk.role))) desk.liveHref = "/advisor-live";
-    }
-    return all.sort((a, b) => weight(a.state) - weight(b.state) || a.code.localeCompare(b.code));
-  }, [agents, stateRows]);
-
-  const openTasks = useMemo(() => {
-    const rows = (taskRows ?? []).filter((row) => {
-      const payload = row.payload;
-      if (payload && typeof payload === "object" && (payload as Record<string, unknown>).test === true) return false;
-      return true;
-    });
-    return rows.filter((row) => {
-      const status = String(row.status ?? row.state ?? "").toLowerCase();
-      return status && !["done", "completed", "closed", "cancelled", "canceled"].includes(status);
-    }).length;
-  }, [taskRows]);
-
-  const agentLabel = (raw: string | null | undefined): string => {
-    const code = codeOf(raw);
-    const desk = desks.find((item) => item.code === code);
-    if (desk) return desk.role ? `${desk.name} · ${desk.role}` : desk.name;
-    return `موظف ${code}`;
-  };
-
-  const decide = async (id: string, decision: "approve" | "reject") => {
-    setBusy(id);
-    setNotice(null);
-    try {
-      const res = await fetch("/api/office/needs-you", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id, decision }),
-      });
-      const body = (await res.json()) as { ok?: boolean };
-      setNotice(res.ok && body.ok ? (decision === "approve" ? "اتسجلت الموافقة." : "اتسجل الرفض.") : "الطلب مش متسجل. حاول تاني.");
-      if (res.ok) await load();
-    } catch {
-      setNotice("الطلب مش متسجل. حاول تاني.");
-    } finally {
-      setBusy(null);
-    }
-  };
+  const working = (feed.agents ?? []).filter((agent) => agent.status === "running").length;
+  const waiting = (feed.agents ?? []).filter((agent) => agent.status === "waiting").length;
+  const count = (feed.agents ?? []).length;
 
   return (
-    <main dir="rtl" className="relative h-dvh overflow-y-auto overflow-x-clip bg-[#040d12] text-[#e8f4fb]">
-      <div className="mx-auto w-full max-w-[1180px] px-3 py-3 md:px-6 md:py-5">
-        <header className="mb-3 flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <h1 className="truncate text-base font-semibold md:text-xl">مقر تكنولوبيا</h1>
-            <p className="text-[10px] text-[#7fa6bb] md:text-xs">
-              {agents === null ? "بيقرا الحضور…" : `${toArabicDigits(desks.length)} في المكتب`}
-              {stateAvailable ? ` · ${toArabicDigits(openTasks)} مهمة مفتوحة` : " · المهام غير موصولة"}
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <a
-              href="/office-wa"
-              className="rounded-full border border-[#1f6b62] bg-[#07231f] px-3 py-1 text-[11px] text-[#5eead4]"
+    <main dir="rtl" className="flex h-[100dvh] w-full flex-col overflow-hidden bg-[#1b1b2a] text-[#f3efe6]">
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[#3a3a52] px-3 py-2">
+        <h1 className="text-[15px] font-bold">مقر تكنولوبيا</h1>
+        <div className="flex items-center gap-2 text-[11px] text-[#c9c4b6]">
+          <span>{ar(count)} في المكتب</span>
+          <span aria-hidden="true">·</span>
+          <span>{ar(working)} شغال</span>
+          {waiting > 0 ? (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="text-[#f0b64a]">{ar(waiting)} مستني</span>
+            </>
+          ) : null}
+        </div>
+      </header>
+
+      <div className="relative min-h-0 flex-1">
+        <iframe
+          src="/cubicle/index.html?lang=ar&kiosk"
+          title="مشهد المكتب"
+          className="h-full w-full border-0"
+        />
+
+        <section className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-stretch">
+          {rows.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => setOpen((value) => !value)}
+              className="pointer-events-auto mx-2 mb-2 flex items-center justify-between rounded-xl bg-[#2b2b40]/95 px-3 py-2 text-right shadow-lg ring-1 ring-[#4a4a66]"
             >
-              واتساب المكتب
-            </a>
-            <span className="rounded-full border border-[#24586a] bg-[#07231f] px-3 py-1 text-[11px] text-[#5eead4]">معاينة</span>
-          </div>
-        </header>
+              <span className="text-[13px] font-bold text-[#f0b64a]">
+                مستني موافقتك ({ar(rows.length)})
+              </span>
+              <span className="text-[11px] text-[#c9c4b6]">{open ? "إغلاق" : "افتح"}</span>
+            </button>
+          ) : null}
 
-        <section className="mb-3 rounded-2xl border border-[#7a5a1f] bg-[#141004] p-2.5 md:p-3">
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-[#f5c66b] md:text-base">مستني موافقتك</h2>
-            <span className="text-[11px] text-[#b99a58]">
-              {approvals === null ? "…" : `${toArabicDigits(approvals.length)} طلب`}
-            </span>
-          </div>
-          {notice ? <p className="mb-2 rounded-xl bg-[#0c2a24] px-2 py-1 text-[11px] text-[#7ee7e0]">{notice}</p> : null}
-          {approvals === null ? (
-            <p className="text-[12px] text-[#c9b48a]">بيقرا الطلبات…</p>
-          ) : approvals.length === 0 ? (
-            <p className="text-[12px] text-[#c9b48a]">مفيش طلبات مستنية دلوقتي.</p>
-          ) : (
-            <ul className="space-y-2">
-              {approvals.map((row) => (
-                <li key={row.id} className="rounded-xl border border-[#5c451a] bg-[#1d1607] p-2.5">
-                  <div className="mb-1 flex items-center justify-between gap-2">
-                    <span className="text-[10px] text-[#7ee7e0]">{agentLabel(row.agent_code)}</span>
-                    <span className="text-[10px] text-[#e0a33c]">{row.status === "Pending" ? "مستني" : "اتقرر"}</span>
-                  </div>
-                  <p className="text-[12px] leading-5 text-[#f0e3c6]">{arabicOnly(row.summary ?? "") || "طلب موافقة"}</p>
-                  <div className="mt-1.5 flex gap-2">
-                    <button
-                      type="button"
-                      disabled={busy === row.id}
-                      onClick={() => decide(row.id, "approve")}
-                      className="min-h-[44px] flex-1 rounded-xl border border-[#1f6b62] bg-[#07231f] text-[12px] text-[#5eead4] disabled:opacity-60"
-                    >
-                      موافقة
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy === row.id}
-                      onClick={() => decide(row.id, "reject")}
-                      className="min-h-[44px] flex-1 rounded-xl border border-[#6b2f2f] bg-[#2a1010] text-[12px] text-[#f0a3a3] disabled:opacity-60"
-                    >
-                      رفض
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
+          {open && rows.length > 0 ? (
+            <div className="pointer-events-auto mx-2 mb-2 max-h-[46dvh] overflow-y-auto rounded-xl bg-[#23233a]/97 p-2 shadow-xl ring-1 ring-[#4a4a66]">
+              {rows.map((row) => {
+                const code = String(row.agent_code ?? "").toUpperCase();
+                const agent = byCode.get(code);
+                return (
+                  <article key={row.id} className="mb-2 rounded-lg bg-[#2f2f47] p-2 last:mb-0">
+                    <p className="text-[12px] font-bold text-[#f3efe6]">
+                      {agent?.name ?? "موظف المكتب"}
+                    </p>
+                    {agent?.role ? (
+                      <p className="text-[10px] text-[#a9a4a0]">{agent.role}</p>
+                    ) : null}
+                    <p className="mt-1 text-[12px] leading-5 text-[#ded9cc]">
+                      {row.summary ? row.summary : "طلب موافقة على خطوة"}
+                    </p>
+                    <div className="mt-2 flex gap-2">
+                      <button
+                        type="button"
+                        disabled={busy === row.id}
+                        onClick={() => void decide(row.id, "approve")}
+                        className="flex-1 rounded-lg bg-[#2f8f5b] py-2 text-[12px] font-bold text-white disabled:opacity-50"
+                      >
+                        موافقة
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy === row.id}
+                        onClick={() => void decide(row.id, "reject")}
+                        className="flex-1 rounded-lg bg-[#8f3a3a] py-2 text-[12px] font-bold text-white disabled:opacity-50"
+                      >
+                        رفض
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+              {note ? <p className="px-1 pt-1 text-[11px] text-[#9fe0b4]">{note}</p> : null}
+            </div>
+          ) : null}
         </section>
-
-        <section className="rounded-2xl border border-[#1d3b46] bg-[#061620] p-2.5 md:p-3">
-          {agents === null ? (
-            <p className="text-[12px] text-[#8fb0c1]">بيقرا الحضور…</p>
-          ) : desks.length === 0 ? (
-            <p className="text-[12px] text-[#8fb0c1]">الحضور غير موصول دلوقتي.</p>
-          ) : (
-            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
-              {desks.map((desk, index) => (
-                <Desk key={`${desk.code || "بدون"}-${index}`} agent={desk} index={index} />
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <p className="mt-3 pb-1 text-center text-[10px] text-[#5f8296]">
-          {stateAvailable ? "الحالة والمهام من القاعدة" : "الحالة والمهام غير موصولة"} · الأسماء والحضور من القاعدة · نسخة معاينة
-        </p>
       </div>
+
+      <footer className="shrink-0 border-t border-[#3a3a52] px-3 py-1 text-[10px] text-[#8d8878]">
+        {count > 0
+          ? `${ar(working)} شغال · ${ar(waiting)} مستني موافقة · ${ar(count - working - waiting)} متاح`
+          : "بيقرا من قاعدة المكتب…"}
+      </footer>
     </main>
   );
 }
