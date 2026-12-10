@@ -130,7 +130,7 @@ const codeFromRaw = (raw: string): string => {
   if (!match) return "";
   const letter = seriesLetter(raw);
   const digits = toArabicDigits(match[2].padStart(2, "0"));
-  return letter ? `${letter} ${digits}` : digits;
+  return letter ? `${digits} ${letter}` : digits;
 };
 
 const rowCode = (row: Row): string => codeFromRaw(pick(row, ["agent_code", "agent_key", "agentCode", "code"]));
@@ -220,8 +220,9 @@ export default function OfficePixelPage() {
       const res = await fetch("/api/office/state", { headers: { accept: "application/json" }, cache: "no-store" });
       const body = (await res.json()) as { available?: boolean; agents?: Row[]; tasks?: Row[] };
       setStateAvailable(Boolean(body.available));
-      setStateRows(Array.isArray(body.agents) ? body.agents : []);
-      setTaskRows(Array.isArray(body.tasks) ? body.tasks : []);
+      if (Array.isArray(body.agents) && body.agents.length > 0) setStateRows(body.agents);
+      else setStateRows((prev) => prev ?? []);
+      if (Array.isArray(body.tasks)) setTaskRows(body.tasks);
     } catch {
       setStateAvailable(false);
       setStateRows([]);
@@ -316,6 +317,13 @@ export default function OfficePixelPage() {
     }).length;
   }, [taskRows]);
 
+  const agentLabel = (raw: string | null | undefined): string => {
+    const code = codeOf(raw);
+    const desk = desks.find((item) => item.code === code);
+    if (desk) return desk.role ? `${desk.name} · ${desk.role}` : desk.name;
+    return `موظف ${code}`;
+  };
+
   const decide = async (id: string, decision: "approve" | "reject") => {
     setBusy(id);
     setNotice(null);
@@ -374,7 +382,7 @@ export default function OfficePixelPage() {
               {approvals.map((row) => (
                 <li key={row.id} className="rounded-xl border border-[#5c451a] bg-[#1d1607] p-2.5">
                   <div className="mb-1 flex items-center justify-between gap-2">
-                    <span className="text-[10px] text-[#7ee7e0]">موظف {codeOf(row.agent_code)}</span>
+                    <span className="text-[10px] text-[#7ee7e0]">{agentLabel(row.agent_code)}</span>
                     <span className="text-[10px] text-[#e0a33c]">{row.status === "Pending" ? "مستني" : "اتقرر"}</span>
                   </div>
                   <p className="text-[12px] leading-5 text-[#f0e3c6]">{arabicOnly(row.summary ?? "") || "طلب موافقة"}</p>
