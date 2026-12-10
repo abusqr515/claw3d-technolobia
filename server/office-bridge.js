@@ -1,0 +1,70 @@
+/**
+ * جسر المكتب مع المحرك.
+ *
+ * المكتب هو اللي بيسحب الأوامر من المحرك وينفذها بنفسه على قاعدته، وبعدين يكتب
+ * النتيجة — فمفيش أي سر مشترك بين الاتنين. طلب واحد معلّق في المرة، والنتيجة
+ * بتتبعت قبل ما يبدأ طلب جديد.
+ */
+const ENGINE = (process.env.ENGINE_URL || "https://technolobia-engine.2ldolar7.workers.dev").replace(/\/+$/, "");
+const WAIT_SECONDS = 25;
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const start = ({ localBase, token }) => {
+  if (!token) return () => undefined;
+  let stopped = false;
+
+  const run = async () => {
+    while (!stopped) {
+      let handled = false;
+      try {
+        const res = await fetch(`${ENGINE}/v1/office/commands?wait=${WAIT_SECONDS}`, {
+          signal: AbortSignal.timeout((WAIT_SECONDS + 10) * 1000),
+          cache: "no-store",
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const command = data && (data.command || (data.id ? data : null));
+          if (command && command.id) {
+            handled = true;
+            let outcome = { ok: false, error: "exec_failed" };
+            try {
+              const exec = await fetch(`${localBase}/api/office/exec-command`, {
+                method: "POST",
+                headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+                body: JSON.stringify(command),
+              });
+              outcome = await exec.json();
+            } catch (error) {
+              outcome = { ok: false, error: String(error && error.message ? error.message : error).slice(0, 120) };
+            }
+            try {
+              await fetch(`${ENGINE}/v1/office/command-result`, {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({
+                  id: command.id,
+                  ok: Boolean(outcome.ok),
+                  result: outcome.result || "",
+                  error: outcome.error || "",
+                }),
+              });
+            } catch (error) {
+              console.warn(`[office-bridge] result post failed: ${String(error).slice(0, 80)}`);
+            }
+          }
+        }
+      } catch (error) {
+        if (!stopped) console.warn(`[office-bridge] poll failed: ${String(error).slice(0, 80)}`);
+      }
+      if (!handled) await sleep(1500);
+    }
+  };
+
+  void run();
+  return () => {
+    stopped = true;
+  };
+};
+
+module.exports = { start };

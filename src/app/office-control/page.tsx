@@ -240,15 +240,17 @@ export default function OfficeControlPage() {
   const [sending, setSending] = useState(false);
   const [updated, setUpdated] = useState("");
   const [coordOpen, setCoordOpen] = useState(0);
+  const [commands, setCommands] = useState<Array<{ id: string; kind: string; ok: boolean; summary: string; at: string }>>([]);
   const [clock, setClock] = useState("");
   const router = useRouter();
 
   const load = useCallback(async () => {
     try {
-      const [stateRes, approvalRes, inboxRes] = await Promise.all([
+      const [stateRes, approvalRes, inboxRes, execRes] = await Promise.all([
         fetch("/api/office/state", { cache: "no-store" }),
         fetch("/api/office/needs-you", { cache: "no-store" }),
         fetch("/api/office/agent-inbox", { cache: "no-store" }),
+        fetch("/api/office/exec-command", { cache: "no-store" }),
       ]);
       if (stateRes.ok) {
         const data = (await stateRes.json()) as { agents?: AgentRow[]; tasks?: TaskRow[] };
@@ -263,6 +265,10 @@ export default function OfficeControlPage() {
       if (inboxRes.ok) {
         const data = (await inboxRes.json()) as { count?: number };
         setCoordOpen(typeof data.count === "number" ? data.count : 0);
+      }
+      if (execRes.ok) {
+        const data = (await execRes.json()) as { recent?: Array<{ id: string; kind: string; ok: boolean; summary: string; at: string }> };
+        setCommands(Array.isArray(data.recent) ? data.recent.slice(0, 5) : []);
       }
     } catch {
       /* keep the last good read instead of blanking the screen */
@@ -443,6 +449,26 @@ export default function OfficeControlPage() {
           <span>سؤال مفتوح للمنسق</span>
           <span className="hud-chip text-[10px]">{ar(coordOpen)}</span>
         </p>
+      ) : null}
+
+      {commands.length > 0 ? (
+        <section className="relative z-10 mt-4">
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="hud-section text-[12px] font-bold">آخر الأوامر المنفذة</h2>
+            <span className="text-[10px] text-[#4f7fa8]">{ar(commands.length)} أمر</span>
+          </div>
+          <ul className="hud-panel px-2 py-1">
+            {commands.map((row) => (
+              <li key={row.id} className="flex items-start gap-1 border-b border-[#132437] py-[3px] text-[10px] leading-5 last:border-0">
+                <span className={row.ok ? "text-[#7fe0a3]" : "text-[#ff9b9b]"}>{row.ok ? "✓" : "✕"}</span>
+                <span className="flex-1 text-[#b9d6ee]">{clean(row.summary, "أمر")}</span>
+                <span className="text-[#4f7fa8]">
+                  {new Date(row.at).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
 
       <section className="relative z-10 mt-4">

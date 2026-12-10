@@ -437,6 +437,16 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
         const question = clean(args.question);
         if (!question) return "مفيش سؤال يتسجل.";
         try {
+          const viaEngine = await fetch(`${ENGINE}/v1/coord/question`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ question, session: "office-control-voice", asked_by: "engine" }),
+          });
+          if (viaEngine.ok) return "اتسجل سؤال للمنسق وهيرد.";
+        } catch {
+          /* المحرك مش متاح: بنسجل محليًا */
+        }
+        try {
           const res = await fetch("/api/office/agent-question", {
             method: "POST",
             headers: { "content-type": "application/json" },
@@ -506,6 +516,22 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
         const state = stateRes.ok ? await stateRes.json() : {};
         const needs = needsRes.ok ? await needsRes.json() : {};
         const inbox = inboxRes.ok ? await inboxRes.json() : {};
+        try {
+          const engineCoord = await fetch(`${ENGINE}/v1/coord/questions?wait=0`, { cache: "no-store" });
+          if (engineCoord.ok) {
+            const data = (await engineCoord.json()) as { questions?: unknown[] };
+            const list = Array.isArray(data.questions) ? data.questions : [];
+            const answered = list
+              .map((row) => row as Record<string, unknown>)
+              .filter((row) => clean(row.answer).length > 0)
+              .map((row) => ({ question: clean(row.question), answer: clean(row.answer) }));
+            if (answered.length > 0) {
+              (inbox as { answered?: unknown[] }).answered = answered;
+            }
+          }
+        } catch {
+          /* المحرك مش متاح */
+        }
         snapshotRef.current = buildSnapshot(state, needs, inbox);
       } catch {
         snapshotRef.current = "";

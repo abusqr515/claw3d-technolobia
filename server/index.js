@@ -199,6 +199,17 @@ async function main() {
 
   try {
     await Promise.all(servers.map((server, index) => listenOnHost(server, hostnames[index])));
+
+    // جسر الأوامر: المكتب يسحب أوامر المحرك وينفذها على قاعدته (صفر أسرار مشتركة).
+    try {
+      const bridge = require("./office-bridge");
+      bridge.start({
+        localBase: `http://127.0.0.1:${port}`,
+        token: String(process.env.STUDIO_ACCESS_TOKEN || "").trim(),
+      });
+    } catch (error) {
+      console.warn(`[office-bridge] not started: ${String(error).slice(0, 80)}`);
+    }
   } catch (err) {
     await Promise.all(servers.map((server) => closeServer(server)));
     throw err;
