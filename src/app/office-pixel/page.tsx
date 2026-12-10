@@ -123,15 +123,9 @@ const tidy = (text: string): string =>
 function Desk({
   agent,
   index,
-  approval,
-  onDecide,
-  busy,
 }: {
   agent: { code: string; name: string; role: string; state: string; line: string; progress: number | null };
   index: number;
-  approval?: ApprovalRow;
-  onDecide: (id: string, decision: "approve" | "reject") => void;
-  busy: boolean;
 }) {
   const skin = ["#e8b98a", "#c98f5f", "#f0c9a0", "#b87a4e"][index % 4];
   const shirt = ["#2f9e8f", "#3b6fa0", "#8a5fb0", "#b0653f"][index % 4];
@@ -139,34 +133,6 @@ function Desk({
 
   return (
     <li className="relative flex flex-col gap-2 rounded-2xl border border-[#1d3b46] bg-[#071821] p-2.5">
-      {approval ? (
-        <div className="rounded-xl border border-[#7a5a1f] bg-[#241a06] p-1.5">
-          <p className="text-[9px] leading-4 text-[#f5c66b]">مستني ياخد رأيك</p>
-          <div className="mt-1 flex gap-1">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => onDecide(approval.id, "approve")}
-              className="min-h-[32px] flex-1 rounded-lg border border-[#1f6b62] bg-[#07231f] text-[10px] text-[#5eead4] disabled:opacity-60"
-            >
-              موافقة
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => onDecide(approval.id, "reject")}
-              className="min-h-[32px] flex-1 rounded-lg border border-[#6b2f2f] bg-[#2a1010] text-[10px] text-[#f0a3a3] disabled:opacity-60"
-            >
-              رفض
-            </button>
-          </div>
-        </div>
-      ) : agent.line ? (
-        <div className="rounded-xl border border-[#1f4a5a] bg-[#08202a] p-1.5">
-          <p className="line-clamp-2 text-[9px] leading-4 text-[#a8d8e8]">{agent.line}</p>
-        </div>
-      ) : null}
-
       <div className="flex items-center justify-between gap-2">
         <span className="flex h-6 w-6 items-center justify-center rounded-md border border-[#24586a] bg-[#08242e] text-[10px] text-[#7ee7e0]">
           {agent.code}
@@ -295,17 +261,6 @@ export default function OfficePixelPage() {
     return [...fromState, ...fromPresence].sort((a, b) => weight(a.state) - weight(b.state) || a.code.localeCompare(b.code));
   }, [agents, stateRows]);
 
-  const approvalByCode = useMemo(() => {
-    const map = new Map<string, ApprovalRow>();
-    (approvals ?? []).forEach((row) => {
-      const digits = String(row.agent_code ?? "").replace(/[^0-9]/g, "");
-      if (!digits) return;
-      const code = toArabicDigits(digits.padStart(2, "0"));
-      if (!map.has(code)) map.set(code, row);
-    });
-    return map;
-  }, [approvals]);
-
   const openTasks = useMemo(() => {
     const rows = (taskRows ?? []).filter((row) => {
       const payload = row.payload;
@@ -412,14 +367,7 @@ export default function OfficePixelPage() {
           ) : (
             <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
               {desks.map((desk, index) => (
-                <Desk
-                  key={`${desk.code || "بدون"}-${index}`}
-                  agent={desk}
-                  index={index}
-                  approval={desk.code ? approvalByCode.get(desk.code) : undefined}
-                  onDecide={decide}
-                  busy={busy !== null}
-                />
+                <Desk key={`${desk.code || "بدون"}-${index}`} agent={desk} index={index} />
               ))}
             </ul>
           )}
