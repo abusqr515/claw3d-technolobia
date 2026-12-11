@@ -141,24 +141,6 @@ export class AgentEffectsSystem {
       }
     }
 
-    // منع تراكب اللافتات: كل لافتة بتحفظ مساحتها على الشاشة، وأي لافتة
-    // بتتقاطع مع واحدة اتقبلت قبلها بتختفي بدل ما تتطبّق فوقها. الاسم بيفضل
-    // موجود في قائمة الوكلاء، فاللي مش قادر يقرا اللافتة يلاقيه هناك.
-    const placedLabels: Array<{ x: number; y: number; w: number; h: number }> = [];
-    for (const agent of params.agents) {
-      const entry = this.avatars.get(agent.agentId);
-      if (!entry) continue;
-      const w = entry.label.width;
-      const h = entry.label.height;
-      const x = entry.label.x - w / 2;
-      const y = entry.label.y;
-      const clash = placedLabels.some(
-        (rect) => x < rect.x + rect.w && x + w > rect.x && y < rect.y + rect.h && y + h > rect.y,
-      );
-      entry.label.setAlpha(clash ? 0 : 1);
-      if (!clash) placedLabels.push({ x, y, w, h });
-    }
-
     for (const [agentId, entry] of this.avatars) {
       if (keep.has(agentId)) continue;
       entry.sprite.destroy();
