@@ -22,6 +22,9 @@ export type SyncResult = {
   status: number;
   at: string;
   counts: { agents: number; tasks: number; approvals: number; task_agents?: number };
+  tasks_open?: number;
+  tasks_excluded?: Array<{ id: string; title: string; status: string; agent_code: string }>;
+  tasks_by_status?: Record<string, number>;
   error?: string;
   engine_reply?: string;
 };
@@ -174,6 +177,9 @@ export const pushOfficeSnapshot = async (): Promise<SyncResult> => {
       status: res.status,
       at,
       counts,
+      tasks_open: body.tasks_open,
+      tasks_excluded: body.tasks_excluded,
+      tasks_by_status: body.tasks_by_status,
       engine_reply: reply,
       ...(res.ok ? {} : { error: "engine_rejected" }),
     };
