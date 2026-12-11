@@ -153,9 +153,8 @@ export function SalesBlock() {
       </div>
 
       {reason ? (
-        <p className="hud-panel mt-2 px-2 py-1 text-[10px] leading-5 text-[#f7c25a]">
+        <p className="hud-panel mt-2 px-3 py-2 text-[11px] leading-6 tracking-normal text-balance text-[#f7c25a]">
           الأرقام مش متاحة — {noLatin(reason)}
-
         </p>
       ) : null}
     </section>
