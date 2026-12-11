@@ -106,7 +106,7 @@ export const syncAgentStates = async (): Promise<AgentSyncReport> => {
         row.written = await updateAgentState({ code, status: after.status, currentTask: after.current_task });
         if (row.written) report.written += 1;
       } catch (error) {
-        row.reason = error instanceof OfficeDbError ? `${error.status}:${error.detail.slice(0, 80)}` : "write_failed";
+        row.reason = error instanceof OfficeDbError ? `${error.status}:${error.detail.slice(0, 400)}` : "write_failed";
         report.failures += 1;
       }
     }
