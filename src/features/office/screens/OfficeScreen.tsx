@@ -1101,6 +1101,36 @@ export function OfficeScreen({
   const floorRosterCacheRef = useRef(floorRosterCache);
   const [gatewayModels, setGatewayModels] = useState<GatewayModelChoice[]>([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  // الأرقام الحقيقية من القاعدة (البريف). المشهد بيرسم أصحاب الكراسي بس،
+  // فالسطر تحت بيقول الباقي فين — مفيش فرق من غير تفسير.
+  const [officeTotals, setOfficeTotals] = useState<{ agents: number; open: number } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const pull = async () => {
+      try {
+        const res = await fetch("/api/office/brief", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          agents?: unknown[];
+          open_tasks?: { value?: number | null };
+        };
+        if (!alive) return;
+        setOfficeTotals({
+          agents: Array.isArray(data.agents) ? data.agents.length : 0,
+          open: Number(data.open_tasks?.value ?? 0),
+        });
+      } catch {
+        /* نسيب السطر مخفي لحد ما البريف يرجع */
+      }
+    };
+    void pull();
+    const timer = setInterval(() => void pull(), 60000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, []);
+
   const [marketplaceOpen, setMarketplaceOpen] = useState(false);
   const [kanbanInstallPromptOpen, setKanbanInstallPromptOpen] = useState(false);
   const [kanbanInstallProgress, setKanbanInstallProgress] = useState<{
@@ -5213,6 +5243,12 @@ export function OfficeScreen({
           router.push("/office");
         }}
       />
+
+      {officeTotals && state.agents.length > 0 ? (
+        <div className="pointer-events-none fixed left-1/2 top-16 z-30 -translate-x-1/2 rounded-full border border-cyan-400/25 bg-black/70 px-3 py-1 font-mono text-[10px] text-cyan-100/80 backdrop-blur">
+          {arNum(state.agents.length)} على الأرض · {arNum(Math.max(officeTotals.agents - state.agents.length, 0))} في الطابور
+        </div>
+      ) : null}
 
       {showOnboardingWizard ? (
         <OnboardingWizard
