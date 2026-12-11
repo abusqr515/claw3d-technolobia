@@ -44,7 +44,7 @@ const readFailure = async (label: string, res: Response): Promise<OfficeDbError>
   let detail = "";
   try {
     const text = await res.text();
-    detail = text.replace(/\s+/g, " ").slice(0, 200);
+    detail = text.replace(/\s+/g, " ").slice(0, 900);
   } catch {
     detail = "";
   }
