@@ -563,12 +563,12 @@ export default function OfficeControlPage() {
           ] as { label: string; value: number | null; tone: string; sub?: string | null; sub2?: string }[]
         ).map((tile) => (
           <div key={tile.label} className="hud-tile">
-            <p className="text-[12px] leading-tight tracking-normal text-[#86b3d6]">{tile.label}</p>
+            <p className="text-[14px] font-medium leading-tight tracking-normal text-[#9cc4e2]">{tile.label}</p>
             <p className="hud-figure text-[22px] font-bold tabular-nums" style={{ color: tile.tone }}>
               {tile.value === null ? "—" : tile.value === 0 ? "صفر" : ar(tile.value)}
             </p>
-            {tile.sub ? <p className="text-[10px] leading-tight tracking-normal text-[#6f9ec4]">{tile.sub}</p> : null}
-            {tile.sub2 ? <p className="text-[10px] leading-tight tracking-normal text-[#5b8aae]">{tile.sub2}</p> : null}
+            {tile.sub ? <p className="text-[11px] leading-tight tracking-normal text-[#7ba9cc]">{tile.sub}</p> : null}
+            {tile.sub2 ? <p className="text-[11px] leading-tight tracking-normal text-[#6695ba]">{tile.sub2}</p> : null}
           </div>
         ))}
       </section>
