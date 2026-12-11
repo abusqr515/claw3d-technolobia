@@ -33,12 +33,36 @@ export type AgentSyncReport = {
   waiting: number;
   idle: number;
   rows: AgentSyncRow[];
+  tables?: string[];
 };
 
 const asText = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
 
 const OPEN_TASK = new Set(["In_Progress"]);
 const WAITING_TASK = new Set(["Waiting_Approval"]);
+
+// قائمة الجداول المقروءة من نفس القاعدة — عشان أي واجهة تعرف تقرا إيه.
+// PostgREST بيطلّعها في وصف الـOpenAPI بتاع السكيما، من غير أي كتابة.
+const listOfficeTables = async (): Promise<string[]> => {
+  try {
+    const res = await fetch(`${officeDbBaseUrl()}/rest/v1/`, {
+      headers: {
+        apikey: officeDbKey(),
+        Authorization: `Bearer ${officeDbKey()}`,
+        "Accept-Profile": "office",
+      },
+      cache: "no-store",
+    });
+    if (!res.ok) return [];
+    const spec = (await res.json()) as { paths?: Record<string, unknown> };
+    return Object.keys(spec.paths ?? {})
+      .map((path) => path.replace(/^\//, ""))
+      .filter((name) => name.length > 0 && !name.startsWith("rpc/"))
+      .sort();
+  } catch {
+    return [];
+  }
+};
 
 export const syncAgentStates = async (): Promise<AgentSyncReport> => {
   const agents = await readOfficeTableRows("agents_state", 300);
@@ -131,5 +155,6 @@ export const syncAgentStates = async (): Promise<AgentSyncReport> => {
     }
   }
 
+  report.tables = await listOfficeTables();
   return report;
 };
