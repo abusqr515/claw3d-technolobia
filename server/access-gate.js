@@ -527,7 +527,8 @@ function createAccessGate(options) {
           JSON.stringify({
             url: `${origin}/api/owner-link?t=${t}&next=/office-control`,
             expires_in_seconds: OWNER_LONG_TTL_SECONDS,
-            max_uses: null,
+            max_uses: OWNER_LONG_MAX_USES,
+            max_uses_note: "in-memory per process lifetime; expiry is the real guarantee",
           }),
         );
         return true;
