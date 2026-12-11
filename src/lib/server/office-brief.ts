@@ -52,6 +52,10 @@ export type OfficeBrief = {
   orders_pending: BriefMetric;
   orders_month: BriefMetric;
   agents_working: BriefMetric;
+  /** أصحاب الكراسي (W/E) — دول اللي المشهد بيرسم لهم كرسي، وده الرقم الكبير. */
+  agents_seats: BriefMetric;
+  /** كل صفوف agents_state، ومنها وكلاء المهام الداخلية: سطر تاني صغير. */
+  agents_total: BriefMetric;
   open_tasks: BriefMetric;
   /** صفوف القاعدة المفتوحة قبل دمج التكرار: الرقم الصغير التاني على الشاشة. */
   open_task_rows_total: BriefMetric;
@@ -171,6 +175,8 @@ export const readOfficeBrief = async (): Promise<OfficeBrief> => {
     orders_pending: metric(null, "orders whose current status is still open", "not_read"),
     orders_month: metric(null, "orders from the first of the month to now", "not_read"),
     agents_working: metric(null, "agents_state rows whose status is working", "not_read"),
+    agents_seats: metric(null, "agents_state rows that own a desk (codes W01-W06, H01, E01-E08)", "not_read"),
+    agents_total: metric(null, "every agents_state row, seats and internal task agents together", "not_read"),
     open_tasks: metric(null, "office_tasks open rows deduped by title+agent+status", "not_read"),
     open_task_rows_total: metric(null, "office_tasks rows with an open status, before dedupe", "not_read"),
     open_tasks_by_status: {},
@@ -183,6 +189,8 @@ export const readOfficeBrief = async (): Promise<OfficeBrief> => {
     brief.orders_pending = metric(null, brief.orders_pending.basis, reason);
     brief.orders_month = metric(null, brief.orders_month.basis, reason);
     brief.agents_working = metric(null, brief.agents_working.basis, reason);
+    brief.agents_seats = metric(null, brief.agents_seats.basis, reason);
+    brief.agents_total = metric(null, brief.agents_total.basis, reason);
     brief.open_tasks = metric(null, brief.open_tasks.basis, reason);
     brief.open_task_rows_total = metric(null, brief.open_task_rows_total.basis, reason);
     brief.pending_approvals = metric(null, brief.pending_approvals.basis, reason);
@@ -230,6 +238,11 @@ export const readOfficeBrief = async (): Promise<OfficeBrief> => {
     const agents = await readOfficeTableRows("agents_state", 300);
     const working = agents.filter((row) => WORKING_AGENT_STATUS.has(rowStatus(row))).length;
     brief.agents_working = metric(working, `${brief.agents_working.basis} (${agents.length} rows read)`);
+    // الرقمين اللي كانوا بيتضاربوا: أصحاب الكراسي (المشهد بيرسم لهم كرسي،
+    // والمحرك بيستقبلهم في agents) مقابل كل صفوف الجدول (فيهم وكلاء المهام).
+    const seatRows = agents.filter((row) => /^[WE][0-9]{2}$/.test(asText(row.agent_code).toUpperCase()));
+    brief.agents_seats = metric(seatRows.length, `${brief.agents_seats.basis} (${agents.length} rows read)`);
+    brief.agents_total = metric(agents.length, `${brief.agents_total.basis} (${agents.length} rows read)`);
     // الصفوف نفسها، مش الأعداد بس: الاسم والحالة والمهمة الحالية لكل وكيل.
     brief.agents = agents
       .map((row) => ({
@@ -243,6 +256,8 @@ export const readOfficeBrief = async (): Promise<OfficeBrief> => {
       .slice(0, 60);
   } catch (error) {
     brief.agents_working = metric(null, brief.agents_working.basis, failureReason(error, "agents_state"));
+    brief.agents_seats = metric(null, brief.agents_seats.basis, failureReason(error, "agents_state"));
+    brief.agents_total = metric(null, brief.agents_total.basis, failureReason(error, "agents_state"));
   }
 
   try {
