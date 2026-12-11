@@ -23,7 +23,7 @@ export type SyncResult = {
   at: string;
   counts: { agents: number; tasks: number; approvals: number; task_agents?: number };
   tasks_open?: number;
-  tasks_excluded?: Array<{ id: string; title: string; status: string; agent_code: string; created_at?: string | null }>;
+  tasks_excluded?: Array<{ id: string; external_id?: string | null; created_at?: string | null; title: string; status: string; agent_code: string }>;
   tasks_by_status?: Record<string, number>;
   error?: string;
   engine_reply?: string;
@@ -117,10 +117,11 @@ export const pushOfficeSnapshot = async (): Promise<SyncResult> => {
       tasks_by_status: byStatus,
       tasks_excluded: excludedTasks.map((row) => ({
         id: String(row.id ?? ""),
+        external_id: row.external_id ?? null,
+        created_at: row.created_at ?? null,
         title: String(row.title ?? ""),
         status: String(row.status ?? ""),
         agent_code: String(row.agent_code ?? ""),
-        created_at: row.created_at ?? null,
       })),
       selection: {
         agents_field: "أصحاب الكراسي فقط (W01–W06, H01, E01–E08) لأن المشهد بيرسم كرسي لكل صف",
@@ -145,11 +146,14 @@ export const pushOfficeSnapshot = async (): Promise<SyncResult> => {
       tasks: distinctOpenTasks
         .map((row) => ({
         id: String(row.id ?? ""),
-        title: String(row.title ?? ""),
-        agent_code: String(row.agent_code ?? ""),
-        status: String(row.status ?? ""),
-        priority: row.priority ?? null,
+        // الهوية الحقيقية للمهمة من عند اللي أنشأها (دورة/أسطول). العنوان مش هوية:
+        // مهمتين بنفس العنوان ممكن يكونوا دورتين مختلفتين.
+        external_id: row.external_id ?? null,
         created_at: row.created_at ?? null,
+        title: String(row.title ?? ""),
+        status: String(row.status ?? ""),
+        agent_code: String(row.agent_code ?? ""),
+        priority: row.priority ?? null,
       })),
       // المبيعات: بتتقري من الـWorker بتاع technolobia-orders. لو الـWorker مش رادّ
       // بنسيبها null مش صفر، عشان يبان الفرق بين «صفر» و«مش مقيس».
