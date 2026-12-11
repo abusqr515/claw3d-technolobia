@@ -3001,7 +3001,8 @@ export function OfficeScreen({
       if (debugEnabled) {
         console.info("[office-debug] Gateway event.", {
           event: event.event,
-          seq: event.seq,          payload:
+          seq: event.seq,
+          payload:
             typeof event.payload === "object" && event.payload !== null
               ? JSON.stringify(event.payload).slice(0, 220)
               : (event.payload ?? null),
