@@ -74,9 +74,28 @@ export const pushOfficeSnapshot = async (): Promise<SyncResult> => {
       ...(summary.reason ? { reason: summary.reason } : {}),
     };
 
+    // التقسيم مقصود ومكتوب، مش فلتر صامت:
+    // - `agents` = أصحاب الكراسي (W/E) لأن المشهد بيرسم كرسي لكل واحد فيهم.
+    // - `task_agents` = وكلاء المهام الداخليين (أكواد agent-…) في حقل منفصل.
+    // - `tasks` = المهام المفتوحة بعد دمج تكرار (نفس العنوان + نفس الوكيل).
+    // والأرقام الحقيقية الكاملة بتتبعت معاها في `agents_total` و`tasks_open`
+    // و`tasks_distinct` عشان مفيش رقمين لنفس الحقيقة.
+    const distinctOpenTasks = openTasks.filter((row, index, all) => {
+      const key = `${String(row.title ?? "").trim()}::${String(row.agent_code ?? "").toUpperCase()}`;
+      return all.findIndex((other) => `${String(other.title ?? "").trim()}::${String(other.agent_code ?? "").toUpperCase()}` === key) === index;
+    });
+
     const body = {
       source: "technolobia-office",
       at,
+      agents_total: agents.length,
+      tasks_open: openTasks.length,
+      tasks_distinct: distinctOpenTasks.length,
+      selection: {
+        agents_field: "أصحاب الكراسي فقط (W01–W06, H01, E01–E08) لأن المشهد بيرسم كرسي لكل صف",
+        task_agents_field: "وكلاء المهام الداخلية (agent-…) في حقل منفصل",
+        tasks_field: "المهام المفتوحة بعد دمج تكرار العنوان+الوكيل",
+      },
       agents: agents.filter(isSeat).map((row) => ({
         code: String(row.agent_code ?? ""),
         name: String(row.name_ar ?? row.name ?? ""),
@@ -90,11 +109,7 @@ export const pushOfficeSnapshot = async (): Promise<SyncResult> => {
         name: String(row.name_ar ?? row.name ?? ""),
         status: String(row.status ?? ""),
       })),
-      tasks: openTasks
-        .filter((row, index, all) => {
-          const key = `${String(row.title ?? "").trim()}::${String(row.agent_code ?? "").toUpperCase()}`;
-          return all.findIndex((other) => `${String(other.title ?? "").trim()}::${String(other.agent_code ?? "").toUpperCase()}` === key) === index;
-        })
+      tasks: distinctOpenTasks
         .map((row) => ({
         id: String(row.id ?? ""),
         title: String(row.title ?? ""),
