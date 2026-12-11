@@ -20,9 +20,10 @@ jobs:
           set -eu
           code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 90 https://technolobia-office.onrender.com/health || echo "000")
           echo "production status=$code"
-          # 401 رد سليم: المهم إنه طلب داخلي وصل الخدمة وحيّاها.
+          # 200 و401 و302 كلهم ردود سليمة: المهم إن الطلب الداخلي وصل الخدمة
+          # وحيّاها. /health بيحوّل على /office (302) بعد ما الخدمة تصحى.
           case "$code" in
-            200|401) exit 0 ;;
+            200|302|401) exit 0 ;;
             *) echo "keepalive failed with $code"; exit 1 ;;
           esac
 
