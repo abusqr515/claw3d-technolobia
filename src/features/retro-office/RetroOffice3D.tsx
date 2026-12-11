@@ -2373,6 +2373,10 @@ function useAgentTick(
                 at: [Math.round(item.x), Math.round(item.y)],
                 target: [Math.round(item.targetX ?? -1), Math.round(item.targetY ?? -1)],
                 hasSeat: seatIds.includes(item.id),
+                pathLen: item.path?.length ?? 0,
+                path0: item.path?.[0]
+                  ? [Math.round(item.path[0].x), Math.round(item.path[0].y)]
+                  : null,
               })),
             }),
         );
@@ -2991,8 +2995,11 @@ export function RetroOffice3D({
   const cameraZoom = useMemo(() => {
     if (!remoteOfficeEnabled) return 56;
     if (viewportSize.w <= 0 || viewportSize.h <= 0) return DISTRICT_CAMERA_ZOOM + 8;
-    // Portrait: the framing the owner approved on a phone stays exactly as it was.
-    if (isPortraitViewport) return 27;
+    // Portrait: the same desk framing, zoomed in enough that the office fills the
+    // phone screen instead of sitting in the top third with black bands around it.
+    // The extra zoom only crops the empty east wing; the desks stay inside the frame.
+    if (isPortraitViewport)
+      return (viewportSize.w / (LOCAL_OFFICE_CANVAS_WIDTH * SCALE * 1.04)) * 1.35;
     const floorWidth = LOCAL_OFFICE_CANVAS_WIDTH * SCALE;
     const floorDepth = LOCAL_OFFICE_CANVAS_HEIGHT * SCALE;
     const zoomForWidth = viewportSize.w / (floorWidth * 1.04);
