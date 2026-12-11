@@ -632,6 +632,10 @@ export class GatewayBrowserClient {
   }
 
   private handleMessage(raw: string) {
+    try {
+      const g = globalThis as unknown as { __gwFrames?: unknown[] };
+      g.__gwFrames = (g.__gwFrames ?? []).concat([{ dir: "in", d: String(raw).slice(0, 400) }]);
+    } catch {}
     let parsed: unknown;
     try {
       parsed = JSON.parse(raw);
@@ -699,6 +703,10 @@ export class GatewayBrowserClient {
     const p = new Promise<T>((resolve, reject) => {
       this.pending.set(id, { resolve: (v) => resolve(v as T), reject });
     });
+    try {
+      const g = globalThis as unknown as { __gwFrames?: unknown[] };
+      g.__gwFrames = (g.__gwFrames ?? []).concat([{ dir: "out", d: JSON.stringify(frame).slice(0, 400) }]);
+    } catch {}
     this.ws.send(JSON.stringify(frame));
     return p;
   }
