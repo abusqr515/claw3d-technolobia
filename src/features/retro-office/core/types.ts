@@ -6,6 +6,8 @@ export type OfficeAgent = {
   name: string;
   subtitle?: string | null;
   status: "working" | "idle" | "error";
+  /** آخر مهمة مسجّلة للوكيل، تُعرض تحت اسمه على لافتة الكرسي. */
+  task?: string | null;
   color: string;
   item: string;
   avatarProfile?: AgentAvatarProfile | null;
