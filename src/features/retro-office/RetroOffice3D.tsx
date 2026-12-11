@@ -470,11 +470,6 @@ const DeskNamePlates = memo(function DeskNamePlates({
   );
 });
 
-const DESK_CAMERA_TARGET: [number, number, number] = toWorld(273, 577);
-// A phone frames the same eight desks at a higher zoom, so it needs its own
-// centre to keep every name plate inside a 390px viewport.
-const DESK_CAMERA_TARGET_PHONE: [number, number, number] = toWorld(334, 527);
-
 const NOOP_FURNITURE_UID_HANDLER = () => {};
 const NOOP_FURNITURE_HANDLER = () => {};
 const EMPTY_FURNITURE_ITEMS: FurnitureItem[] = [];
@@ -2837,12 +2832,28 @@ export function RetroOffice3D({
       toWorld(LOCAL_OFFICE_CANVAS_WIDTH / 2, LOCAL_OFFICE_CANVAS_HEIGHT / 2),
     [],
   );
-  // The owner opens the office on a phone: frame the eight desks across the whole width.
-  const isPhoneScreen = typeof window !== "undefined" && window.innerWidth < 768;
-  const activeTarget = useMemo<[number, number, number]>(() => {
-    if (!remoteOfficeEnabled) return LOCAL_CAMERA_TARGET;
-    return isPhoneScreen ? DESK_CAMERA_TARGET_PHONE : DESK_CAMERA_TARGET;
-  }, [LOCAL_CAMERA_TARGET, isPhoneScreen, remoteOfficeEnabled]);
+  // The overview camera frames the whole floor, centred, at every viewport size.
+  // Both used to be fixed numbers (a desk-corner target and zoom 42), which left
+  // the floor pushed into one corner of a wide screen and the rest of the frame black.
+  const [viewportSize, setViewportSize] = useState(() => ({
+    w: typeof window !== "undefined" ? window.innerWidth : 1280,
+    h: typeof window !== "undefined" ? window.innerHeight : 720,
+  }));
+  useEffect(() => {
+    const updateViewport = () =>
+      setViewportSize({ w: window.innerWidth, h: window.innerHeight });
+    updateViewport();
+    window.addEventListener("resize", updateViewport);
+    window.addEventListener("orientationchange", updateViewport);
+    return () => {
+      window.removeEventListener("resize", updateViewport);
+      window.removeEventListener("orientationchange", updateViewport);
+    };
+  }, []);
+  const activeTarget = useMemo<[number, number, number]>(
+    () => LOCAL_CAMERA_TARGET,
+    [LOCAL_CAMERA_TARGET],
+  );
   const CAM_POS = useMemo<[number, number, number]>(
     () => [
       activeTarget[0] + (DISTRICT_CAMERA_POSITION[0] - DISTRICT_CAMERA_TARGET[0]),
@@ -2852,7 +2863,18 @@ export function RetroOffice3D({
     [activeTarget]
   );
   const cameraTarget = activeTarget;
-  const cameraZoom = remoteOfficeEnabled ? (isPhoneScreen ? 27 : DISTRICT_CAMERA_ZOOM + 8) : 56;
+  // Fit-to-viewport: an orthographic camera shows (viewport px / zoom) world units,
+  // so the zoom that fits the floor is derived from the live aspect ratio instead of
+  // being a constant. A small margin keeps the outer wall off the frame edge.
+  const cameraZoom = useMemo(() => {
+    if (!remoteOfficeEnabled) return 56;
+    const floorWidth = LOCAL_OFFICE_CANVAS_WIDTH * SCALE;
+    const floorDepth = LOCAL_OFFICE_CANVAS_HEIGHT * SCALE;
+    const zoomForWidth = viewportSize.w / (floorWidth * 1.06);
+    // The isometric tilt foreshortens depth, so the depth budget is generous.
+    const zoomForHeight = viewportSize.h / (floorDepth * 0.9);
+    return Math.max(6, Math.min(zoomForWidth, zoomForHeight));
+  }, [remoteOfficeEnabled, viewportSize]);
   const overviewPreset = useMemo(
     () => ({ pos: CAM_POS, target: cameraTarget, zoom: cameraZoom }),
     [CAM_POS, cameraTarget, cameraZoom]
