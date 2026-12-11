@@ -543,7 +543,9 @@ export default function OfficeControlPage() {
         {(
           [
             {
-              label: "في المكتب",
+              // «في المكتب» كان بيدّي رقمين متضاربين مع المشهد (٨ على الأرض).
+              // ده عدد أصحاب الكراسي بالظبط، ومش بيدّعي حضور حد.
+              label: "أصحاب الكراسي",
               value: seatCount,
               tone: "#9fd4ff",
               sub: agentsTotal === null ? null : `${ar(agentsTotal)} صف في القاعدة`,
