@@ -3,6 +3,10 @@ import {
   DISTRICT_CAMERA_TARGET,
 } from "@/features/retro-office/core/district";
 import { toWorld } from "@/features/retro-office/core/geometry";
+import {
+  LOCAL_OFFICE_CANVAS_HEIGHT,
+  LOCAL_OFFICE_CANVAS_WIDTH,
+} from "@/features/retro-office/core/district";
 
 export type DeskFrame = {
   minX: number;
@@ -76,6 +80,19 @@ const projectedExtents = (points: Vec3[]) => {
  * number, so the eight desks stay inside the frame on any phone width. The
  * camera target is the centre of those same desks.
  */
+// The room the owner came to see: the local office floor, in canvas units.
+const OFFICE_FLOOR_FRAME: DeskFrame = {
+  minX: 0,
+  maxX: LOCAL_OFFICE_CANVAS_WIDTH,
+  minY: 0,
+  maxY: LOCAL_OFFICE_CANVAS_HEIGHT,
+};
+
+// How much of the screen height the room should fill, and where its centre
+// sits. The band above the room is reserved for the floating HUD chips.
+const ROOM_SCREEN_HEIGHT = 0.65;
+const ROOM_CENTRE_FRACTION = 0.56;
+
 export const fitDeskFrameToViewport = (
   frame: DeskFrame,
   {
@@ -83,7 +100,7 @@ export const fitDeskFrameToViewport = (
     height,
     sideMarginPx,
     centre,
-    verticalBias = 0.67,
+    verticalBias = 0.5,
     minZoom = 10,
     maxZoom = 60,
   }: {
@@ -97,22 +114,44 @@ export const fitDeskFrameToViewport = (
   },
 ): { target: Vec3; zoom: number } => {
   const { width: projectedWidth } = projectedExtents(deskFrameCorners(frame));
+  const floorExtents = projectedExtents(deskFrameCorners(OFFICE_FLOOR_FRAME));
+
+  // The room, not the canvas, decides the zoom: it should fill most of the
+  // screen height. The desks then have to still fit across the width, so the
+  // width fit is a ceiling, never a second source of zoom.
+  const zoomForRoomHeight =
+    (ROOM_SCREEN_HEIGHT * height) / Math.max(0.001, floorExtents.height);
   // Chips sit on the desk centres, so the margin has to clear half a chip on
   // the outermost desk or the edge shaves it off.
-  const margin = Math.max(sideMarginPx, 60);
-  const usableWidth = Math.max(1, width - margin * 2);
+  const margin = Math.max(sideMarginPx, 24);
+  const zoomForDeskWidth = (width - margin * 2) / Math.max(0.001, projectedWidth);
   const zoom = Math.min(
     maxZoom,
-    Math.max(minZoom, usableWidth / Math.max(0.001, projectedWidth)),
+    Math.max(minZoom, Math.min(zoomForRoomHeight, zoomForDeskWidth)),
   );
 
   // The desks decide both the zoom and the centre. Centring the whole room
   // instead pushed the desks off to the left, because the east wing sits far to
   // the east of them: the desks are what the owner opens the office to see.
-  const focus = toWorld(
+  const deskCentre = toWorld(
     (frame.minX + frame.maxX) / 2,
     (frame.minY + frame.maxY) / 2,
   );
+  const floorCentre = toWorld(
+    (OFFICE_FLOOR_FRAME.minX + OFFICE_FLOOR_FRAME.maxX) / 2,
+    (OFFICE_FLOOR_FRAME.minY + OFFICE_FLOOR_FRAME.maxY) / 2,
+  );
+  // Horizontal centre stays on the desks; vertically the room is what has to
+  // sit under the HUD band, so the room centre drives the up axis.
+  const upShift =
+    dot(floorCentre, UP) -
+    dot(deskCentre, UP) +
+    (ROOM_CENTRE_FRACTION - 0.5) * (height / zoom);
+  const focus: Vec3 = [
+    deskCentre[0] + UP[0] * upShift,
+    deskCentre[1] + UP[1] * upShift,
+    deskCentre[2] + UP[2] * upShift,
+  ];
 
   // verticalBias 0.5 centres the desks. A larger value pushes them lower on the
   // screen (useful when a header bar owns the top of the viewport).
