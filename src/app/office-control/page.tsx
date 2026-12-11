@@ -15,6 +15,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { VoiceBar } from "./voice-bar";
+import { SalesBlock } from "./sales-block";
 
 type AgentRow = Record<string, unknown>;
 type TaskRow = Record<string, unknown>;
@@ -242,6 +243,8 @@ export default function OfficeControlPage() {
   const [coordOpen, setCoordOpen] = useState(0);
   const [commands, setCommands] = useState<Array<{ id: string; kind: string; ok: boolean; summary: string; at: string }>>([]);
   const [clock, setClock] = useState("");
+  // عمر لقطة المحرك بالدقايق: «قراءة حية» مش تتقال على بيانات قديمة.
+  const [snapAgeMin, setSnapAgeMin] = useState<number | null>(null);
   const router = useRouter();
 
   const load = useCallback(async () => {
@@ -265,6 +268,16 @@ export default function OfficeControlPage() {
       if (inboxRes.ok) {
         const data = (await inboxRes.json()) as { count?: number };
         setCoordOpen(typeof data.count === "number" ? data.count : 0);
+      }
+      try {
+        const syncRes = await fetch("/api/office/engine-sync", { cache: "no-store" });
+        if (syncRes.ok) {
+          const sync = (await syncRes.json()) as { last?: { at?: string } };
+          const at = sync.last?.at ? Date.parse(sync.last.at) : NaN;
+          setSnapAgeMin(Number.isFinite(at) ? Math.max(0, Math.round((Date.now() - at) / 60000)) : null);
+        }
+      } catch {
+        /* العمر بيسيب آخر قيمة معروفة بدل ما يتصفر */
       }
       if (execRes.ok) {
         const data = (await execRes.json()) as { recent?: Array<{ id: string; kind: string; ok: boolean; summary: string; at: string }> };
@@ -448,8 +461,15 @@ export default function OfficeControlPage() {
         <div className="text-left">
           <p className="hud-clock text-[13px] tabular-nums">{clock || "—"}</p>
           <p className="flex items-center gap-1 text-[9px] text-[#4f7fa8]">
-            <span className="hud-dot inline-block h-[6px] w-[6px] rounded-full" />
-            قراءة حية
+            <span
+              className="hud-dot inline-block h-[6px] w-[6px] rounded-full"
+              style={snapAgeMin !== null && snapAgeMin > 5 ? { background: "#f7c25a" } : undefined}
+            />
+            {snapAgeMin === null
+              ? "قراءة حية"
+              : snapAgeMin <= 5
+                ? "قراءة حية"
+                : `آخر تحديث من ${ar(snapAgeMin)} دقيقة`}
           </p>
         </div>
       </header>
@@ -474,6 +494,8 @@ export default function OfficeControlPage() {
           </div>
         ))}
       </section>
+
+      <SalesBlock />
 
       <svg className="hud-links" viewBox="0 0 390 40" preserveAspectRatio="none" aria-hidden="true">
         <path d="M195 0 L60 40" />
@@ -651,6 +673,7 @@ export default function OfficeControlPage() {
 
       <p className="relative z-10 mt-3 text-center text-[9px] text-[#33566f]">
         {updated ? `آخر قراءة من القاعدة ${updated}` : "بيقرا من القاعدة…"}
+        {snapAgeMin !== null ? ` · آخر لقطة للمحرك من ${ar(snapAgeMin)} دقيقة` : ""}
       </p>
     </main>
   );
