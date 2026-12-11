@@ -300,10 +300,44 @@ export function astar(
   return [];
 }
 
-export const getDeskLocations = (items: FurnitureItem[]) =>
-  items
+export type DeskLocation = { x: number; y: number; facing: number };
+
+/**
+ * A seat is the chair that belongs to the desk, not the desk's own edge, so the
+ * agent ends up sitting on the chair and facing the desk instead of standing
+ * beside it.
+ */
+export const getDeskLocations = (items: FurnitureItem[]): DeskLocation[] => {
+  const chairs = items
+    .filter((item) => item.type === "chair")
+    .map((item) => ({
+      x: item.x + ITEM_FOOTPRINT.chair[0] / 2,
+      y: item.y + ITEM_FOOTPRINT.chair[1] / 2,
+    }));
+  return items
     .filter((item) => item.type === "desk_cubicle")
-    .map((item) => ({ x: item.x + 40, y: item.y - 5 }));
+    .map((item) => {
+      const bounds = getItemBounds(item);
+      const deskCenterX = bounds.x + bounds.w / 2;
+      const deskCenterY = bounds.y + bounds.h / 2;
+      let seat: { x: number; y: number } | null = null;
+      let bestDistance = 70;
+      for (const chair of chairs) {
+        const distance = Math.hypot(chair.x - deskCenterX, chair.y - deskCenterY);
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          seat = chair;
+        }
+      }
+      const x = seat ? seat.x : item.x + 40;
+      const y = seat ? seat.y : item.y - 5;
+      return {
+        x,
+        y,
+        facing: Math.atan2(deskCenterX - x, deskCenterY - y),
+      };
+    });
+};
 
 export const getMeetingSeatLocations = (items: FurnitureItem[]) => {
   // Meeting seats are inferred from chair placement in the conference area so standup
@@ -498,7 +532,7 @@ export const resolveDeskIndexForItem = (
   if (deskLocations.length === 0) return -1;
   if (item.type === "desk_cubicle") {
     return deskLocations.findIndex(
-      (desk) => desk.x === item.x + 40 && desk.y === item.y - 5,
+      (desk) => Math.hypot(desk.x - (item.x + 40), desk.y - (item.y - 5)) <= 40,
     );
   }
 
