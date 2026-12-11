@@ -566,7 +566,15 @@ const getDeterministicItem = (id: string) => {
   return ITEMS[Math.abs(hash) % ITEMS.length];
 };
 
+const agentLastTask = (agent: AgentState): string | null => {
+  const preview = (agent.latestPreview ?? "").replace(/\s+/g, " ").trim();
+  if (preview) return preview;
+  const asked = (agent.lastUserMessage ?? "").replace(/\s+/g, " ").trim();
+  return asked || null;
+};
+
 const mapAgentToOffice = (agent: AgentState): OfficeAgent => {
+  const lastTask = agentLastTask(agent);
   if (agent.status === "error") {
     return {
       id: agent.agentId,
@@ -576,6 +584,7 @@ const mapAgentToOffice = (agent: AgentState): OfficeAgent => {
       color: stringToColor(agent.agentId),
       item: getDeterministicItem(agent.agentId),
       avatarProfile: agent.avatarProfile ?? null,
+      task: lastTask,
     };
   }
   const isWorking = agent.status === "running" || Boolean(agent.runId);
@@ -587,6 +596,7 @@ const mapAgentToOffice = (agent: AgentState): OfficeAgent => {
     color: stringToColor(agent.agentId),
     item: getDeterministicItem(agent.agentId),
     avatarProfile: agent.avatarProfile ?? null,
+    task: lastTask,
   };
 };
 
