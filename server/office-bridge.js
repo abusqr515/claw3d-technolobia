@@ -7,6 +7,9 @@
  */
 const ENGINE = (process.env.ENGINE_URL || "https://technolobia-engine.2ldolar7.workers.dev").replace(/\/+$/, "");
 const WAIT_SECONDS = 25;
+// مفتاح المنسق: بيتحط في كل طلب للمحرك، وقيمته من البيئة بس.
+const COORD_KEY = String(process.env.OFFICE_COORD_KEY || "").trim();
+const engineHeaders = (extra) => ({ ...(extra || {}), ...(COORD_KEY ? { "x-coord-key": COORD_KEY } : {}) };
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -21,6 +24,7 @@ const start = ({ localBase, token }) => {
         const res = await fetch(`${ENGINE}/v1/office/commands?wait=${WAIT_SECONDS}`, {
           signal: AbortSignal.timeout((WAIT_SECONDS + 10) * 1000),
           cache: "no-store",
+          headers: engineHeaders(),
         });
         if (res.ok) {
           const data = await res.json();
@@ -48,7 +52,7 @@ const start = ({ localBase, token }) => {
             try {
               await fetch(`${ENGINE}/v1/office/command-result`, {
                 method: "POST",
-                headers: { "content-type": "application/json" },
+                headers: engineHeaders({ "content-type": "application/json" }),
                 body: JSON.stringify({
                   id: command.id,
                   ok: Boolean(outcome.ok),

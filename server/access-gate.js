@@ -105,7 +105,9 @@ const readBody = (req, maxBytes) =>
 
 const renderLoginPage = (errorCode, retryAfterSeconds) => {
   const message =
-    errorCode === "1"
+    errorCode === "link"
+      ? "الرابط اللي معاك مش صالح أو اتلغى. اكتب كود الدخول لو معاك، أو اطلب رابط جديد."
+      : errorCode === "1"
       ? "الكود غير صحيح. جرّب تاني."
       : errorCode === "busy"
         ? `محاولات كتير. استنى ${Math.max(1, Math.ceil(Number(retryAfterSeconds) || 60))} ثانية وجرّب تاني.`
@@ -375,6 +377,41 @@ function createAccessGate(options) {
       res.end();
       return true;
     }
+    // رابط المالك الدائم: /owner/<token>. بيفتح المقر على طول وبيحط كوكي الدخول،
+    // فالمالك مش محتاج إيميل ولا كود كل مرة. التوكن بتاعه متغير بيئة منفصل عن
+    // توكن الاستوديو: تغييره أو إلغاؤه خطوة واحدة (تغيير المتغير + إعادة نشر).
+    const ownerToken = String(process.env.OWNER_ACCESS_TOKEN || "").trim();
+    const isOwnerPath =
+      entryUrl && (entryUrl.pathname === "/owner" || entryUrl.pathname.startsWith("/owner/"));
+    if (isOwnerPath) {
+      let provided = "";
+      if (entryUrl.pathname === "/owner") {
+        provided = String(entryUrl.searchParams.get("t") || "").trim();
+      } else {
+        try {
+          provided = decodeURIComponent(entryUrl.pathname.slice("/owner/".length)).trim();
+        } catch {
+          provided = "";
+        }
+      }
+      const method = String(req.method || "GET").toUpperCase();
+      if ((method === "GET" || method === "HEAD") && ownerToken && provided && safeCompare(provided, ownerToken)) {
+        rateLimiter.reset(resolveClientIp(req));
+        res.statusCode = 302;
+        res.setHeader("Set-Cookie", sessionCookies(req));
+        res.setHeader("Location", "/office-control");
+        res.setHeader("Cache-Control", "no-store");
+        res.end();
+        return true;
+      }
+      logDenied(req, 401, ownerToken ? "bad_owner_link" : "owner_link_not_configured");
+      res.statusCode = 401;
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.setHeader("Cache-Control", "no-store");
+      res.end(renderLoginPage("link"));
+      return true;
+    }
+
     if (entryUrl && entryUrl.pathname === "/access" && (req.method === "GET" || req.method === "HEAD")) {
       const provided = String(entryUrl.searchParams.get("token") || "").trim();
       const shortCode = String(entryUrl.searchParams.get("code") || "").trim();

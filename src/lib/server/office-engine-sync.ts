@@ -137,9 +137,13 @@ export const pushOfficeSnapshot = async (): Promise<SyncResult> => {
       approvals: body.approvals.length,
       task_agents: body.task_agents.length,
     };
+    const coordKey = String(process.env.OFFICE_COORD_KEY ?? "").trim();
     const res = await fetch(`${engineBase()}/v1/office/ingest`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: {
+        "content-type": "application/json",
+        ...(coordKey ? { "x-coord-key": coordKey } : {}),
+      },
       body: JSON.stringify(body),
       cache: "no-store",
     });
