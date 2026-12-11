@@ -171,7 +171,7 @@ function createAccessGate(options) {
     Number(process.env.OWNER_LINK_TTL_SECONDS || 30 * 60),
   );
   const OWNER_LINK_MAX_USES = Math.max(1, Number(process.env.OWNER_LINK_MAX_USES || 5));
-  const OWNER_LONG_MAX_USES = Math.max(1, Number(process.env.OWNER_LINK_DAY_MAX_USES || 3));
+  const OWNER_LONG_MAX_USES = Math.max(1, Number(process.env.OWNER_LINK_DAY_MAX_USES || 10));
   const ownerLinkKey = crypto.createHmac("sha256", token).update("owner-link:v1").digest();
   const signOwnerLinkExpiry = (exp) =>
     crypto.createHmac("sha256", ownerLinkKey).update(String(exp)).digest("base64url");
