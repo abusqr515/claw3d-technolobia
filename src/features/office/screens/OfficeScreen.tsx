@@ -566,6 +566,49 @@ const getDeterministicItem = (id: string) => {
   return ITEMS[Math.abs(hash) % ITEMS.length];
 };
 
+/** أصحاب الكراسي في القاعدة: الأكواد اللي المكتب بيعتبرها مقاعد. */
+const OFFICE_SEAT_CODES = new Set([
+  "W01", "W02", "W03", "W04", "W05", "W06", "H01",
+  "E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08",
+]);
+
+type OfficeStateAgentRow = {
+  agent_code?: string | null;
+  name_ar?: string | null;
+  role_ar?: string | null;
+  status?: string | null;
+  last_task?: string | null;
+};
+
+const seatCodeOfRow = (row: OfficeStateAgentRow): string =>
+  String(row.agent_code ?? "").trim().toUpperCase();
+
+const seatCodeOfSubtitle = (subtitle: string | null | undefined): string =>
+  String(subtitle ?? "").split("·")[0]?.trim().toUpperCase() ?? "";
+
+/** صف قاعدة → وكيل على الأرض. الاسم والدور والمهمة من القاعدة، مفيش اختراع. */
+const mapSeatRowToOffice = (row: OfficeStateAgentRow): OfficeAgent => {
+  const code = seatCodeOfRow(row);
+  const name = String(row.name_ar ?? "").trim() || code;
+  const role = String(row.role_ar ?? "").trim();
+  const raw = String(row.status ?? "").toLowerCase();
+  const status: "working" | "idle" | "error" = raw.includes("error")
+    ? "error"
+    : raw.includes("work") || raw.includes("progress") || raw.includes("busy")
+      ? "working"
+      : "idle";
+  return {
+    id: `db:${code}`,
+    name,
+    subtitle: role ? `${code} · ${role}` : code,
+    status,
+    color: stringToColor(`db:${code}`),
+    item: getDeterministicItem(`db:${code}`),
+    avatarProfile: null,
+    task: String(row.last_task ?? "").trim() || null,
+  };
+};
+
 const agentLastTask = (agent: AgentState): string | null => {
   const preview = (agent.latestPreview ?? "").replace(/\s+/g, " ").trim();
   if (preview) return preview;
@@ -1114,6 +1157,32 @@ export function OfficeScreen({
   // الأرقام الحقيقية من القاعدة (البريف). المشهد بيرسم أصحاب الكراسي بس،
   // فالسطر تحت بيقول الباقي فين — مفيش فرق من غير تفسير.
   const [officeTotals, setOfficeTotals] = useState<{ agents: number; open: number } | null>(null);
+  // أصحاب الكراسي من القاعدة: ١٤ صاحب كرسي، والباقي وكلاء مهام داخليين بيتعدّوا مش بيترسموا.
+  const [officeDbAgents, setOfficeDbAgents] = useState<{ seats: OfficeAgent[]; internal: number } | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const res = await fetch("/api/office/state", { cache: "no-store" });
+        if (!res.ok) return;
+        const data: { available?: boolean; agents?: OfficeStateAgentRow[] } = await res.json();
+        if (cancelled || !data?.available || !Array.isArray(data.agents) || data.agents.length === 0) return;
+        const seats = data.agents.filter((row) => OFFICE_SEAT_CODES.has(seatCodeOfRow(row)));
+        setOfficeDbAgents({
+          seats: seats.map(mapSeatRowToOffice),
+          internal: data.agents.length - seats.length,
+        });
+      } catch {
+        // القاعدة مش متاحة: الشاشة تفضل على الوكلاء المحليين بدل ما تفرغ.
+      }
+    };
+    void load();
+    const timer = window.setInterval(load, 60_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, []);
   useEffect(() => {
     let alive = true;
     const pull = async () => {
@@ -4391,15 +4460,33 @@ export function OfficeScreen({
   const focusedRemoteChatState = focusedRemoteChatTarget
     ? (remoteChatByAgentId[focusedRemoteChatTarget.id] ?? EMPTY_REMOTE_CHAT_SESSION)
     : null;
-  const allVisibleAgents = useMemo(
+  const allVisibleAgents = useMemo(() => {
     // With a live presence source the office shows exactly the team it reports; the demo agents would
     // make the counter and the scene disagree with the endpoint.
-    () =>
-      remoteOfficeEnabled && remoteOfficeAgents.length > 0
-        ? remoteOfficeAgents
-        : [...officeAgents, ...remoteOfficeAgents],
-    [officeAgents, remoteOfficeAgents, remoteOfficeEnabled],
-  );
+    if (remoteOfficeEnabled && remoteOfficeAgents.length > 0) return remoteOfficeAgents;
+    if (!officeDbAgents) return [...officeAgents, ...remoteOfficeAgents];
+    // الأرض = أصحاب الكراسي اللي القاعدة بتعدّهم مقاعد. الوكلاء المحليين بيفضلوا (لهم مجسمات
+    // وحالة حية) وبس بتتضاف لهم المهمة من القاعدة، والباقي بييجي صف جديد.
+    const localByCode = new Map<string, OfficeAgent>();
+    for (const local of officeAgents) {
+      const code = seatCodeOfSubtitle(local.subtitle);
+      if (code) localByCode.set(code, local);
+    }
+    const merged: OfficeAgent[] = [];
+    const usedLocal = new Set<string>();
+    for (const seat of officeDbAgents.seats) {
+      const code = seatCodeOfSubtitle(seat.subtitle);
+      const local = code ? localByCode.get(code) : undefined;
+      if (local) {
+        usedLocal.add(local.id);
+        merged.push({ ...local, task: local.task ?? seat.task });
+      } else {
+        merged.push(seat);
+      }
+    }
+    for (const local of officeAgents) if (!usedLocal.has(local.id)) merged.push(local);
+    return [...merged, ...remoteOfficeAgents];
+  }, [officeAgents, officeDbAgents, remoteOfficeAgents, remoteOfficeEnabled]);
   const remoteOfficeVisible =
     remoteOfficeEnabled &&
     (remoteOfficeSourceKind === "presence_endpoint"
@@ -5254,7 +5341,11 @@ export function OfficeScreen({
         }}
       />
 
-      {officeTotals && allVisibleAgents.length > 0 ? (
+      {officeDbAgents ? (
+        <div className="pointer-events-none fixed left-1/2 top-[4.1rem] z-30 -translate-x-1/2 rounded-full border border-cyan-400/25 bg-black/70 px-3 py-1 font-mono text-[10px] text-cyan-100/80 backdrop-blur">
+          {arNum(officeDbAgents.seats.length)} مكتب · {arNum(officeDbAgents.internal)} وكيل شغال
+        </div>
+      ) : officeTotals && allVisibleAgents.length > 0 ? (
         <div className="pointer-events-none fixed left-1/2 top-[4.1rem] z-30 -translate-x-1/2 rounded-full border border-cyan-400/25 bg-black/70 px-3 py-1 font-mono text-[10px] text-cyan-100/80 backdrop-blur">
           {arNum(allVisibleAgents.length)} على الأرض · {arNum(Math.max(officeTotals.agents - allVisibleAgents.length, 0))} في الطابور
         </div>
