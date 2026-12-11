@@ -12,6 +12,7 @@ import {
   readOfficeTasks,
   readPendingApprovals,
 } from "@/lib/server/office-db";
+import { readSalesSummary } from "./sales-source";
 
 export const engineBase = () =>
   String(process.env.ENGINE_URL ?? "https://technolobia-engine.2ldolar7.workers.dev").replace(/\/+$/, "");
@@ -51,79 +52,27 @@ export const pushOfficeSnapshot = async (): Promise<SyncResult> => {
       const payload = (row.payload ?? {}) as Record<string, unknown>;
       return openStatuses.has(status) && payload.test !== true;
     });
-    // جامع المبيعات: مصدر واحد للخمسة أرقام. العنوان والمفتاح من البيئة،
-    // والسبب بيتكتب بالكود الحقيقي (http_401 مثلًا) مش بكلمة عامة.
-    const salesUrl = String(
-      process.env.SALES_METRICS_URL ?? "https://sales-today.saqrmashaal515.workers.dev/sales/today",
-    ).trim();
-    const salesKey = String(process.env.SALES_METRICS_KEY ?? "").trim();
-    let sales: {
-      contacted: number | null;
-      replies: number | null;
-      offers: number | null;
-      deals: number | null;
-      value_egp: number | null;
-      period: string;
-      source?: string;
-      reason?: string;
-    } = {
-      contacted: null,
-      replies: null,
-      offers: null,
-      deals: null,
-      value_egp: null,
+    // المبيعات: من الملف الساكن اللي وكيل المتجر بينشره — نفس مصدر بلوك الشاشة.
+    // أسماء الحقول هنا هي أسماء الملف نفسه، مش أسماء خط أنابيب الـCRM القديم.
+    // مفيش عنوان ولا مفتاح من البيئة: مصدر واحد للسؤال الواحد.
+    const summary = await readSalesSummary();
+    // القيمة null لما الرقم مش مقيس، ومعاها علامة القياس — مفيش صفر مخترع.
+    const sales = {
+      orders_today: summary.orders_today.value,
+      collected_egp_today: summary.collected_egp_today.value,
+      pending_orders: summary.pending_orders.value,
+      orders_month: summary.orders_month.value,
+      measured: {
+        orders_today: summary.orders_today.measured,
+        collected_egp_today: summary.collected_egp_today.measured,
+        pending_orders: summary.pending_orders.measured,
+        orders_month: summary.orders_month.measured,
+      },
+      as_of: summary.as_of,
       period: at.slice(0, 10),
-      reason: salesUrl ? "not_fetched" : "not_configured",
+      source: "sales-summary.json",
+      ...(summary.reason ? { reason: summary.reason } : {}),
     };
-    if (salesUrl) {
-      let res: Response | null = null;
-      try {
-        res = await fetch(salesUrl, {
-          cache: "no-store",
-          signal: AbortSignal.timeout(5000),
-          headers: { accept: "application/json", ...(salesKey ? { "x-metrics-key": salesKey } : {}) },
-        });
-      } catch (error) {
-        const name = String((error as { name?: unknown })?.name ?? "");
-        sales.reason = name === "TimeoutError" || name === "AbortError" ? "timeout" : "network_error";
-      }
-      if (res) {
-        if (!res.ok) {
-          sales.reason = `http_${res.status}`;
-        } else {
-          let data: Record<string, unknown> | null = null;
-          try {
-            data = (await res.json()) as Record<string, unknown>;
-          } catch {
-            data = null;
-          }
-          if (!data) {
-            sales.reason = "bad_json";
-          } else if (data.ok === false) {
-            sales.reason = "bad_payload";
-          } else {
-            const num = (value: unknown) =>
-              typeof value === "number" && Number.isFinite(value) ? value : null;
-            const picked = {
-              contacted: num(data.contacted),
-              replies: num(data.replies),
-              offers: num(data.offers),
-              deals: num(data.deals),
-              value_egp: num(data.value_egp),
-            };
-            const missing = Object.entries(picked)
-              .filter(([, value]) => value === null)
-              .map(([key]) => key);
-            sales = {
-              ...picked,
-              period: String(data.period ?? at.slice(0, 10)),
-              source: String(data.source ?? "technolobia-orders"),
-              ...(missing.length ? { reason: `missing_fields:${missing.join(",")}` } : {}),
-            };
-          }
-        }
-      }
-    }
 
     const body = {
       source: "technolobia-office",
