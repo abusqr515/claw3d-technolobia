@@ -470,6 +470,10 @@ const DeskNamePlates = memo(function DeskNamePlates({
   );
 });
 
+// A phone keeps its own centre: it frames the eight desks and their name plates,
+// which is the framing the owner approved on mobile. Only wider screens are fitted.
+const DESK_CAMERA_TARGET_PHONE: [number, number, number] = toWorld(334, 527);
+
 const NOOP_FURNITURE_UID_HANDLER = () => {};
 const NOOP_FURNITURE_HANDLER = () => {};
 const EMPTY_FURNITURE_ITEMS: FurnitureItem[] = [];
@@ -1036,7 +1040,9 @@ function useAgentTick(
         assignedDeskIndex < Math.max(deskLocations.length, 1)
       ) {
         deskByAgentRef.current.set(agent.id, assignedDeskIndex);
-      } else {
+      } else if (deskLocations.length === 0) {
+        // No desks on this floor at all; nothing to bind. Otherwise keep the seat
+        // the seated pass assigned so the agent is not reset to roaming each frame.
         deskByAgentRef.current.delete(agent.id);
       }
       if (!gymByAgentRef.current.has(agent.id)) {
@@ -2140,7 +2146,10 @@ function useAgentTick(
               }
             }
             ns = isAway ? ("away" as const) : "standing";
-            if (Math.random() < 0.005) {
+            // An agent that owns a desk stays at it: a roam point must never pull it
+            // away, otherwise the floor shows people standing in the middle of the room
+            // with their chairs empty.
+            if (Math.random() < 0.005 && !deskByAgentRef.current.has(agent.id)) {
               // Idea 6: 15% chance to walk to a social furniture item instead of a random roam point.
               let target: { x: number; y: number } | null = null;
               const socialCandidates = isRemoteOfficeAgentId(agent.id)
@@ -2225,7 +2234,29 @@ function useAgentTick(
       if (agent.interactionTarget && agent.interactionTarget !== "desk") {
         return agent;
       }
-      const seatIndex = deskByAgentRef.current.get(agent.id);
+      let seatIndex = deskByAgentRef.current.get(agent.id);
+      if (typeof seatIndex !== "number" && deskLocations.length > 0) {
+        // The workspace assignment can arrive after the first frames (furniture is
+        // read from storage), and an unbound agent would roam forever. Give it a
+        // stable desk of its own instead: same id, same seat, every reload.
+        let hash = 0;
+        for (let index = 0; index < agent.id.length; index += 1) {
+          hash = (hash * 31 + agent.id.charCodeAt(index)) % 997;
+        }
+        const takenSeats = new Set(deskByAgentRef.current.values());
+        let candidate = hash % deskLocations.length;
+        for (
+          let attempt = 0;
+          attempt < deskLocations.length && takenSeats.has(candidate);
+          attempt += 1
+        ) {
+          candidate = (candidate + 1) % deskLocations.length;
+        }
+        if (!takenSeats.has(candidate)) {
+          deskByAgentRef.current.set(agent.id, candidate);
+          seatIndex = candidate;
+        }
+      }
       const seat =
         typeof seatIndex === "number" ? deskLocations[seatIndex] : undefined;
       if (!seat) return agent;
@@ -2278,6 +2309,35 @@ function useAgentTick(
     // Collision bump — when agents overlap, stop them briefly and reroute them
     // in different directions without the old hard shove.
     const movedWithCollisions = applyAgentCollisionBumps({ agents: seated, now });
+
+    // Temporary diagnosis hook, enabled only with ?debugSeats=1, so the seat
+    // binding can be read from a live page without guessing.
+    if (
+      typeof window !== "undefined" &&
+      window.location.search.includes("debugSeats")
+    ) {
+      const debugWindow = window as unknown as { __seatDebugAt?: number };
+      const stamp = Date.now();
+      if (!debugWindow.__seatDebugAt || stamp - debugWindow.__seatDebugAt > 2000) {
+        debugWindow.__seatDebugAt = stamp;
+        const seatIds = [...deskByAgentRef.current.keys()];
+        console.log(
+          "[seat-debug] " +
+            JSON.stringify({
+              deskLocations: deskLocations.length,
+              bound: seatIds.length,
+              agentCount: agents.length,
+              agents: movedWithCollisions.slice(0, 10).map((item) => ({
+                id: item.id,
+                state: item.state,
+                at: [Math.round(item.x), Math.round(item.y)],
+                target: [Math.round(item.targetX ?? -1), Math.round(item.targetY ?? -1)],
+                hasSeat: seatIds.includes(item.id),
+              })),
+            }),
+        );
+      }
+    }
 
     renderAgentsRef.current = movedWithCollisions;
     const renderAgentLookup = renderAgentLookupRef.current;
@@ -2835,24 +2895,46 @@ export function RetroOffice3D({
   // The overview camera frames the whole floor, centred, at every viewport size.
   // Both used to be fixed numbers (a desk-corner target and zoom 42), which left
   // the floor pushed into one corner of a wide screen and the rest of the frame black.
-  const [viewportSize, setViewportSize] = useState(() => ({
-    w: typeof window !== "undefined" ? window.innerWidth : 1280,
-    h: typeof window !== "undefined" ? window.innerHeight : 720,
-  }));
+  const sceneContainerRef = useRef<HTMLDivElement | null>(null);
+  const [viewportSize, setViewportSize] = useState({ w: 0, h: 0 });
   useEffect(() => {
-    const updateViewport = () =>
-      setViewportSize({ w: window.innerWidth, h: window.innerHeight });
-    updateViewport();
-    window.addEventListener("resize", updateViewport);
-    window.addEventListener("orientationchange", updateViewport);
+    const measure = () => {
+      const box = sceneContainerRef.current;
+      if (!box) return;
+      const w = box.clientWidth;
+      const h = box.clientHeight;
+      if (w <= 0 || h <= 0) return;
+      setViewportSize((current) =>
+        current.w === w && current.h === h ? current : { w, h },
+      );
+    };
+    // First paint, then once more after the browser settles the layout (the phone
+    // hides its URL bar after mount and the container height changes).
+    measure();
+    const raf = requestAnimationFrame(measure);
+    const observer =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(measure)
+        : null;
+    if (observer && sceneContainerRef.current)
+      observer.observe(sceneContainerRef.current);
+    window.addEventListener("resize", measure);
+    window.addEventListener("orientationchange", measure);
     return () => {
-      window.removeEventListener("resize", updateViewport);
-      window.removeEventListener("orientationchange", updateViewport);
+      cancelAnimationFrame(raf);
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("orientationchange", measure);
     };
   }, []);
+  // Portrait keeps the approved phone framing; wide screens centre on the floor.
+  const isPortraitViewport =
+    viewportSize.w > 0 && viewportSize.h > 0
+      ? viewportSize.w / viewportSize.h < 1
+      : typeof window !== "undefined" && window.innerWidth < window.innerHeight;
   const activeTarget = useMemo<[number, number, number]>(
-    () => LOCAL_CAMERA_TARGET,
-    [LOCAL_CAMERA_TARGET],
+    () => (isPortraitViewport ? DESK_CAMERA_TARGET_PHONE : LOCAL_CAMERA_TARGET),
+    [isPortraitViewport, LOCAL_CAMERA_TARGET],
   );
   const CAM_POS = useMemo<[number, number, number]>(
     () => [
@@ -2868,13 +2950,16 @@ export function RetroOffice3D({
   // being a constant. A small margin keeps the outer wall off the frame edge.
   const cameraZoom = useMemo(() => {
     if (!remoteOfficeEnabled) return 56;
+    if (viewportSize.w <= 0 || viewportSize.h <= 0) return DISTRICT_CAMERA_ZOOM + 8;
+    // Portrait: the framing the owner approved on a phone stays exactly as it was.
+    if (isPortraitViewport) return 27;
     const floorWidth = LOCAL_OFFICE_CANVAS_WIDTH * SCALE;
     const floorDepth = LOCAL_OFFICE_CANVAS_HEIGHT * SCALE;
-    const zoomForWidth = viewportSize.w / (floorWidth * 1.06);
+    const zoomForWidth = viewportSize.w / (floorWidth * 1.04);
     // The isometric tilt foreshortens depth, so the depth budget is generous.
-    const zoomForHeight = viewportSize.h / (floorDepth * 0.9);
+    const zoomForHeight = viewportSize.h / (floorDepth * 0.85);
     return Math.max(6, Math.min(zoomForWidth, zoomForHeight));
-  }, [remoteOfficeEnabled, viewportSize]);
+  }, [isPortraitViewport, remoteOfficeEnabled, viewportSize]);
   const overviewPreset = useMemo(
     () => ({ pos: CAM_POS, target: cameraTarget, zoom: cameraZoom }),
     [CAM_POS, cameraTarget, cameraZoom]
@@ -5461,6 +5546,7 @@ export function RetroOffice3D({
       ) : null}
       {/* 3D Canvas — fills everything. */}
       <div
+        ref={sceneContainerRef}
         className="absolute inset-0"
         style={{
           cursor: spaceDown ? (spaceDragging ? "grabbing" : "grab") : undefined,
