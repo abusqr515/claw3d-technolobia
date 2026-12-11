@@ -135,7 +135,10 @@ export const OFFICE_FLOORS: readonly FloorDefinition[] = [
   },
 ] as const;
 
-export const DEFAULT_ACTIVE_FLOOR_ID: FloorId = "lobby";
+// The office opens on the floor where the work happens (the main floor with the
+// desks), not on the demo lobby: the lobby has no desks, so an owner who lands
+// there sees the team standing around with nothing to sit on.
+export const DEFAULT_ACTIVE_FLOOR_ID: FloorId = "openclaw-ground";
 
 const FLOOR_BY_ID: Readonly<Record<FloorId, FloorDefinition>> = OFFICE_FLOORS.reduce(
   (acc, floor) => {
