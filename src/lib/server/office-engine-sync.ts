@@ -117,8 +117,8 @@ export const pushOfficeSnapshot = async (): Promise<SyncResult> => {
       tasks_by_status: byStatus,
       tasks_excluded: excludedTasks.map((row) => ({
         id: String(row.id ?? ""),
-        external_id: row.external_id ?? null,
-        created_at: row.created_at ?? null,
+        external_id: row.external_id == null ? null : String(row.external_id),
+        created_at: row.created_at == null ? null : String(row.created_at),
         title: String(row.title ?? ""),
         status: String(row.status ?? ""),
         agent_code: String(row.agent_code ?? ""),
@@ -148,12 +148,12 @@ export const pushOfficeSnapshot = async (): Promise<SyncResult> => {
         id: String(row.id ?? ""),
         // الهوية الحقيقية للمهمة من عند اللي أنشأها (دورة/أسطول). العنوان مش هوية:
         // مهمتين بنفس العنوان ممكن يكونوا دورتين مختلفتين.
-        external_id: row.external_id ?? null,
-        created_at: row.created_at ?? null,
+        external_id: row.external_id == null ? null : String(row.external_id),
+        created_at: row.created_at == null ? null : String(row.created_at),
         title: String(row.title ?? ""),
         status: String(row.status ?? ""),
         agent_code: String(row.agent_code ?? ""),
-        priority: row.priority ?? null,
+        priority: row.priority == null ? null : Number(row.priority),
       })),
       // المبيعات: بتتقري من الـWorker بتاع technolobia-orders. لو الـWorker مش رادّ
       // بنسيبها null مش صفر، عشان يبان الفرق بين «صفر» و«مش مقيس».
