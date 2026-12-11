@@ -423,3 +423,33 @@ export const writeCoordAnswer = async (params: {
   if (!res.ok) throw await readFailure("write coord answer", res);
   return { id: params.id, at };
 };
+
+/**
+ * قراءة عامة لأي جدول في قاعدة المكتب. الشكل ملك للمخطط، فالمستهلك يتحمّل
+ * الأعمدة اللي مش متأكد منها بدل ما يفترض أسماء.
+ */
+export const readOfficeTableRows = (table: string, limit = 1000) => readOfficeTable(table, limit);
+
+/**
+ * تحديث حالة وكيل واحدة في agents_state.
+ * بيعدّل الحالة والمهمة الحالية بس — مفيش حذف ومفيش صف جديد.
+ */
+export const updateAgentState = async (params: {
+  code: string;
+  status: string;
+  currentTask: string | null;
+}): Promise<boolean> => {
+  const url = `${officeDbBaseUrl()}/rest/v1/agents_state?agent_code=eq.${encodeURIComponent(params.code)}&select=agent_code,status,current_task`;
+  const res = await fetch(url, {
+    method: "PATCH",
+    headers: dbHeaders({ Prefer: "return=representation" }),
+    body: JSON.stringify({
+      status: params.status,
+      current_task: params.currentTask,
+      updated_at: new Date().toISOString(),
+    }),
+  });
+  if (!res.ok) throw await readFailure("update agent state", res);
+  const rows = (await res.json()) as unknown;
+  return Array.isArray(rows) && rows.length > 0;
+};
