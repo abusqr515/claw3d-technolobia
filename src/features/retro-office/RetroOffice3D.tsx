@@ -2236,9 +2236,19 @@ function useAgentTick(
       ) {
         return agent;
       }
-      if (agent.interactionTarget && agent.interactionTarget !== "desk") {
-        return agent;
-      }
+      // Only a real, explicit activity keeps an agent off its chair. The scene hands
+      // every agent a gym station and a QA station on bind, so treating those as
+      // reasons to leave the desk made the whole team wander the floor.
+      const explicitlyBusy =
+        Boolean(deskHoldByAgentId[agent.id]) ||
+        Boolean(gymHoldByAgentId[agent.id]) ||
+        Boolean(qaHoldByAgentId[agent.id]) ||
+        Boolean(smsBoothHoldByAgentId[agent.id]) ||
+        Boolean(phoneBoothHoldByAgentId[agent.id]) ||
+        Boolean(githubReviewByAgentId[agent.id]) ||
+        (standupActive && meetingParticipants.has(agent.id));
+      if (explicitlyBusy) return agent;
+
       let seatIndex = deskByAgentRef.current.get(agent.id);
       if (typeof seatIndex !== "number" && deskLocations.length > 0) {
         // The workspace assignment can arrive after the first frames (furniture is
@@ -2269,7 +2279,7 @@ function useAgentTick(
       const progress = seatProgressRef.current.get(agent.id);
       if (
         !progress ||
-        Math.hypot(agent.x - progress.x, agent.y - progress.y) > 3
+        Math.hypot(agent.x - progress.x, agent.y - progress.y) > 12
       ) {
         seatProgressRef.current.set(agent.id, {
           x: agent.x,
