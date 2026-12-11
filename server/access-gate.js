@@ -174,9 +174,30 @@ function createAccessGate(options) {
   const ownerLinkKey = crypto.createHmac("sha256", token).update("owner-link:v1").digest();
   const signOwnerLinkExpiry = (exp) =>
     crypto.createHmac("sha256", ownerLinkKey).update(String(exp)).digest("base64url");
-  const mintOwnerLinkToken = (nowMs = Date.now()) => {
-    const exp = Math.floor(nowMs / 1000) + OWNER_LINK_TTL_SECONDS;
+  const mintOwnerLinkToken = (nowMs = Date.now(), ttlSeconds = OWNER_LINK_TTL_SECONDS) => {
+    const exp = Math.floor(nowMs / 1000) + Math.max(60, Number(ttlSeconds) || OWNER_LINK_TTL_SECONDS);
     return `${exp}.${signOwnerLinkExpiry(exp)}`;
+  };
+  // رابط المالك طويل المدى: نفس التوقيع لكن بمدة سنة وبلا حد للاستخدام، عشان
+  // المالك يفتح المقر بضغطة من غير إيميل. بيتلغي ويتجدد في خطوة واحدة بتغيير
+  // STUDIO_ACCESS_TOKEN وإعادة النشر.
+  const OWNER_LONG_TTL_SECONDS = 365 * 24 * 60 * 60;
+  const signLongOwnerLinkExpiry = (exp) =>
+    crypto.createHmac("sha256", ownerLinkKey).update(`long:${exp}`).digest("base64url");
+  const mintOwnerLongLinkToken = (nowMs = Date.now()) => {
+    const exp = Math.floor(nowMs / 1000) + OWNER_LONG_TTL_SECONDS;
+    return `${exp}.${signLongOwnerLinkExpiry(exp)}`;
+  };
+  const verifyOwnerLongLinkToken = (raw, nowMs = Date.now()) => {
+    const value = String(raw || "").trim();
+    const dot = value.indexOf(".");
+    if (dot <= 0) return false;
+    const expPart = value.slice(0, dot);
+    const sigPart = value.slice(dot + 1);
+    if (!/^[0-9]{1,12}$/.test(expPart) || !sigPart) return false;
+    const exp = Number(expPart);
+    if (!safeCompare(sigPart, signLongOwnerLinkExpiry(exp))) return false;
+    return exp * 1000 > nowMs;
   };
   const usedOwnerLinkTokens = new Map();
   const pruneUsedOwnerLinkTokens = (nowMs) => {
@@ -452,7 +473,9 @@ function createAccessGate(options) {
     if (entryUrl && entryUrl.pathname === "/api/owner-link") {
       const method = String(req.method || "GET").toUpperCase();
       if (method === "GET" || method === "HEAD") {
-        const verdict = verifyOwnerLinkToken(entryUrl.searchParams.get("t"));
+        const rawToken = entryUrl.searchParams.get("t");
+        const longOk = verifyOwnerLongLinkToken(rawToken);
+        const verdict = longOk ? { ok: true } : verifyOwnerLinkToken(rawToken);
         if (!verdict.ok) {
           logDenied(req, 302, `owner_link_${verdict.reason}`);
           res.statusCode = 302;
@@ -461,9 +484,11 @@ function createAccessGate(options) {
           res.end();
           return true;
         }
+        const nextRaw = String(entryUrl.searchParams.get("next") || "/office-control");
+        const next = nextRaw.startsWith("/") && !nextRaw.startsWith("//") ? nextRaw : "/office-control";
         res.statusCode = 302;
         res.setHeader("Set-Cookie", sessionCookies(req));
-        res.setHeader("Location", "/office");
+        res.setHeader("Location", next);
         res.setHeader("Cache-Control", "no-store");
         res.end();
         return true;
@@ -482,6 +507,20 @@ function createAccessGate(options) {
         return true;
       }
       const origin = `https://${String(req.headers?.["host"] || "studio.local")}`;
+      if (String(entryUrl.searchParams.get("kind") || "") === "long") {
+        const t = mintOwnerLongLinkToken();
+        res.statusCode = 200;
+        res.setHeader("Content-Type", "application/json; charset=utf-8");
+        res.setHeader("Cache-Control", "no-store");
+        res.end(
+          JSON.stringify({
+            url: `${origin}/api/owner-link?t=${t}&next=/office-control`,
+            expires_in_seconds: OWNER_LONG_TTL_SECONDS,
+            max_uses: null,
+          }),
+        );
+        return true;
+      }
       const t = mintOwnerLinkToken();
       res.statusCode = 200;
       res.setHeader("Content-Type", "application/json; charset=utf-8");
