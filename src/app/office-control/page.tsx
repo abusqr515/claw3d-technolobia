@@ -255,6 +255,8 @@ export default function OfficeControlPage() {
     open: number;
     openRows: number;
     byStatus: Record<string, number>;
+    seats: number;
+    agentsTotal: number;
   } | null>(null);
   useEffect(() => {
     let alive = true;
@@ -269,6 +271,8 @@ export default function OfficeControlPage() {
           open_tasks?: { value?: number | null };
           open_task_rows_total?: { value?: number | null };
           open_tasks_by_status?: Record<string, number>;
+          agents_seats?: { value?: number | null };
+          agents_total?: { value?: number | null };
         };
         if (!alive) return;
         setBrief({
@@ -278,6 +282,8 @@ export default function OfficeControlPage() {
           open: Number(data.open_tasks?.value ?? 0),
           openRows: Number(data.open_task_rows_total?.value ?? 0),
           byStatus: data.open_tasks_by_status ?? {},
+          seats: Number(data.agents_seats?.value ?? 0),
+          agentsTotal: Number(data.agents_total?.value ?? 0),
         });
       } catch {
         /* سايبين «—» زي ما هي لحد ما البريف يرجع */
@@ -490,14 +496,18 @@ export default function OfficeControlPage() {
   const running = brief ? brief.working : null;
   const waiting = brief ? brief.waiting : null;
   const opened = brief ? brief.open : null;
-  const crew = brief ? brief.crew : null;
   // الرقم الكبير = المهام المفتوحة المتميزة. تحته صفوف القاعدة قبل الدمج
   // (مش مخفية)، وتحتها التفكيك بالحالة.
   const openRowCount = brief ? brief.openRows : null;
   const openByStatus = brief ? brief.byStatus : {};
+  // «في المكتب» = أصحاب الكراسي (نفس اللي المحرك بيستقبله في agents).
+  // تحته كل صفوف agents_state، والفرق هو وكلاء المهام الداخلية.
+  const seatCount = brief ? brief.seats : null;
+  const agentsTotal = brief ? brief.agentsTotal : null;
+  const taskAgents = seatCount !== null && agentsTotal !== null ? agentsTotal - seatCount : null;
 
   return (
-    <main dir="rtl" className="hud-root mx-auto h-[100dvh] w-full max-w-[520px] overflow-y-auto overflow-x-hidden px-3 pb-24">
+    <main dir="rtl" className="hud-root mx-auto h-[100dvh] w-full max-w-[520px] overflow-y-auto overflow-x-hidden px-3 pb-24 lg:max-w-[1040px]">
       <style>{HUD_CSS}</style>
       <div className="hud-bg" aria-hidden="true" />
       <div className="hud-grid" aria-hidden="true" />
@@ -529,10 +539,16 @@ export default function OfficeControlPage() {
         onGo={(page) => router.push(page === "advisor" ? "/advisor-live" : "/office-wa")}
       />
 
-      <section className="relative z-10 mt-4 grid grid-cols-2 gap-2">
+      <section className="relative z-10 mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
         {(
           [
-            { label: "في المكتب", value: crew, tone: "#9fd4ff" },
+            {
+              label: "في المكتب",
+              value: seatCount,
+              tone: "#9fd4ff",
+              sub: agentsTotal === null ? null : `${ar(agentsTotal)} صف في القاعدة`,
+              sub2: taskAgents === null ? undefined : `${ar(taskAgents)} وكيل مهام داخلي`,
+            },
             { label: "شغال دلوقتي", value: running, tone: "#5cf2b0" },
             { label: "مستني موافقة", value: waiting, tone: "#f7c25a" },
             {
@@ -547,7 +563,7 @@ export default function OfficeControlPage() {
           <div key={tile.label} className="hud-tile">
             <p className="text-[10px] text-[#5f8db5]">{tile.label}</p>
             <p className="hud-figure text-[22px] font-bold tabular-nums" style={{ color: tile.tone }}>
-              {tile.value === null ? "—" : ar(tile.value)}
+              {tile.value === null ? "—" : tile.value === 0 ? "صفر" : ar(tile.value)}
             </p>
             {tile.sub ? <p className="text-[9px] leading-tight text-[#4f7fa8]">{tile.sub}</p> : null}
             {tile.sub2 ? <p className="text-[9px] leading-tight text-[#3f6b8f]">{tile.sub2}</p> : null}
