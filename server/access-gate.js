@@ -446,6 +446,10 @@ function createAccessGate(options) {
       return true;
     }
 
+    // OAuth entry points live in the Next app (/auth/login, /auth/callback).
+    // The studio token gate stays in force for every other path.
+    if (entryUrl && entryUrl.pathname.startsWith("/auth/")) return false;
+
     const auth = getAuthState(req);
     if (!auth.authorized) {
       const statusCode = auth.limited ? 429 : 401;
