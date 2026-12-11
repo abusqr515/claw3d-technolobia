@@ -26,21 +26,20 @@ export const CITY_PATH_ZONE: DistrictZone = {
   maxY: 980,
 };
 
-export const REMOTE_OFFICE_ZONE: DistrictZone = {
-  minX: 0,
-  maxX: LOCAL_OFFICE_CANVAS_WIDTH,
-  minY: 1020,
-  maxY: 1020 + LOCAL_OFFICE_CANVAS_HEIGHT,
-};
+// One company, one floor. The remote presence endpoint reports this office's own
+// team, so its agents stand on the same floor plan instead of a second copy of the
+// building stacked below it (the wall between the two plates read as the company
+// split in half).
+export const REMOTE_OFFICE_ZONE: DistrictZone = { ...LOCAL_OFFICE_ZONE };
 
 export const REMOTE_ROAM_POINTS = [
-  { x: 800, y: 1220 },
-  { x: 850, y: 1520 },
-  { x: 820, y: 1600 },
-  { x: 450, y: 1440 },
-  { x: 250, y: 1440 },
-  { x: 650, y: 1440 },
-  { x: 150, y: 1640 },
+  { x: 800, y: 560 },
+  { x: 900, y: 400 },
+  { x: 620, y: 620 },
+  { x: 420, y: 200 },
+  { x: 250, y: 600 },
+  { x: 980, y: 300 },
+  { x: 150, y: 420 },
 ] as const;
 
 export const DISTRICT_CAMERA_POSITION: [number, number, number] = [14, 16, 18];
