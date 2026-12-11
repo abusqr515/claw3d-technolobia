@@ -10,7 +10,10 @@ import {
   DISTRICT_CAMERA_ZOOM,
 } from "@/features/retro-office/core/district";
 import { toWorld } from "@/features/retro-office/core/geometry";
-import { getLastFitZoom } from "@/features/retro-office/core/framing";
+import {
+  CAMERA_FIT_OFFSET,
+  getLastFitView,
+} from "@/features/retro-office/core/framing";
 import type { RenderAgent } from "@/features/retro-office/core/types";
 
 export type CameraPreset = {
@@ -63,14 +66,6 @@ export function CameraAnimator({
   }, [camera]);
 
   useFrame(() => {
-    const fitZoom = getLastFitZoom();
-    if (!presetRef.current && fitZoom !== null) {
-      const orthographic = camera as THREE.OrthographicCamera;
-      if (Math.abs(orthographic.zoom - fitZoom) > 0.01) {
-        orthographic.zoom += (fitZoom - orthographic.zoom) * 0.2;
-        orthographic.updateProjectionMatrix();
-      }
-    }
     if (
       typeof window !== "undefined" &&
       window.location.search.includes("debugCam")
@@ -84,6 +79,35 @@ export function CameraAnimator({
     }
     const preset = presetRef.current;
     const orbit = orbitRef.current;
+    // The canvas only reads its camera props when it mounts, so a frame that is
+    // measured after mount (or re-measured on resize) would never reach the
+    // camera. While no preset is animating, hold the camera on the measured
+    // frame: position, look-at target and zoom all follow it.
+    const fitView = getLastFitView();
+    if (!presetRef.current && fitView) {
+      const orthographic = camera as THREE.OrthographicCamera;
+      const wantTarget = new THREE.Vector3(
+        fitView.target[0],
+        fitView.target[1],
+        fitView.target[2],
+      );
+      const wantPosition = new THREE.Vector3(
+        wantTarget.x + CAMERA_FIT_OFFSET[0],
+        wantTarget.y + CAMERA_FIT_OFFSET[1],
+        wantTarget.z + CAMERA_FIT_OFFSET[2],
+      );
+      if (camera.position.distanceTo(wantPosition) > 0.02) {
+        camera.position.lerp(wantPosition, 0.2);
+      }
+      if (orbit && orbit.target.distanceTo(wantTarget) > 0.02) {
+        orbit.target.lerp(wantTarget, 0.2);
+        orbit.update();
+      }
+      if (Math.abs(orthographic.zoom - fitView.zoom) > 0.02) {
+        orthographic.zoom += (fitView.zoom - orthographic.zoom) * 0.2;
+        orthographic.updateProjectionMatrix();
+      }
+    }
     if (!preset || !orbit) return;
     const activeCamera = activePerspectiveCameraRef.current;
 
