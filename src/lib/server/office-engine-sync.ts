@@ -90,11 +90,11 @@ export const pushOfficeSnapshot = async (): Promise<SyncResult> => {
       at,
       agents_total: agents.length,
       tasks_open: openTasks.length,
-      tasks_distinct: distinctOpenTasks.length,
       selection: {
         agents_field: "أصحاب الكراسي فقط (W01–W06, H01, E01–E08) لأن المشهد بيرسم كرسي لكل صف",
         task_agents_field: "وكلاء المهام الداخلية (agent-…) في حقل منفصل",
-        tasks_field: "المهام المفتوحة بعد دمج تكرار العنوان+الوكيل",
+        tasks_field: "المهام المفتوحة: كل صف مفتوح في office_tasks بدون دمج",
+        note: "الرقم المعروض للمالك هو tasks_open. أي دمج بتكرار العنوان+الوكيل للاستخدام الداخلي فقط، ومش بيتعرض كرقم تاني.",
       },
       agents: agents.filter(isSeat).map((row) => ({
         code: String(row.agent_code ?? ""),
