@@ -1168,9 +1168,18 @@ export function OfficeScreen({
         const data: { available?: boolean; agents?: OfficeStateAgentRow[] } = await res.json();
         if (cancelled || !data?.available || !Array.isArray(data.agents) || data.agents.length === 0) return;
         const seats = data.agents.filter((row) => OFFICE_SEAT_CODES.has(seatCodeOfRow(row)));
-        setOfficeDbAgents({
-          seats: seats.map(mapSeatRowToOffice),
-          internal: data.agents.length - seats.length,
+        const fresh = seats.map(mapSeatRowToOffice);
+        const freshCodes = new Set(fresh.map((seat) => seatCodeOfSubtitle(seat.subtitle)));
+        setOfficeDbAgents((prev) => {
+          // كرسي كان ظاهر واختفى من الرد ما بيتشالش من الأرض: بيفضل بلافتة «بلا صف»
+          // لحد ما الصف يرجع. وكيل بيختفي لوحده = مقعد اسمي.
+          const kept = (prev?.seats ?? [])
+            .filter((seat) => !freshCodes.has(seatCodeOfSubtitle(seat.subtitle)))
+            .map((seat) => ({ ...seat, task: "بلا صف" }));
+          return {
+            seats: [...fresh, ...kept],
+            internal: Math.max(data.agents.length - seats.length, 0),
+          };
         });
       } catch {
         // القاعدة مش متاحة: الشاشة تفضل على الوكلاء المحليين بدل ما تفرغ.
@@ -4473,18 +4482,13 @@ export function OfficeScreen({
       if (code) localByCode.set(code, local);
     }
     const merged: OfficeAgent[] = [];
-    const usedLocal = new Set<string>();
     for (const seat of officeDbAgents.seats) {
       const code = seatCodeOfSubtitle(seat.subtitle);
       const local = code ? localByCode.get(code) : undefined;
-      if (local) {
-        usedLocal.add(local.id);
-        merged.push({ ...local, task: local.task ?? seat.task });
-      } else {
-        merged.push(seat);
-      }
+      merged.push(local ? { ...local, task: local.task ?? seat.task } : seat);
     }
-    for (const local of officeAgents) if (!usedLocal.has(local.id)) merged.push(local);
+    // الأرض = أصحاب الكراسي بس. وكيل محلي مش صاحب كرسي في القاعدة مابيتضافش،
+    // عشان العدد على الشاشة يطابق العدد في القاعدة بالحرف.
     return [...merged, ...remoteOfficeAgents];
   }, [officeAgents, officeDbAgents, remoteOfficeAgents, remoteOfficeEnabled]);
   const remoteOfficeVisible =
