@@ -135,8 +135,14 @@ export const fitDeskFrameToViewport = (
   // real floor for the margin, whatever the caller asked for.
   const chipHalfWidthPx = 12;
   const margin = Math.max(sideMarginPx, chipHalfWidthPx + 4);
+  // The focused agent's plate is a fixed-size DOM box centred on its seat, and
+  // that seat sits just outside the desk frame on the west side. Measured at
+  // 390px: the plate's left edge landed 63px left of the frame's left edge.
+  // The width fit has to pay for that overhang or the plate runs off screen.
+  const PLATE_OVERHANG_PX = 63;
   const zoomForDeskWidth =
-    (viewWidth - margin * 2) / Math.max(0.001, projectedWidth);
+    (viewWidth - margin * 2 - PLATE_OVERHANG_PX) /
+    Math.max(0.001, projectedWidth);
   const zoom = Math.min(
     maxZoom,
     Math.max(minZoom, Math.min(zoomForRoomHeight, zoomForDeskWidth)),
@@ -159,10 +165,13 @@ export const fitDeskFrameToViewport = (
     dot(floorCentre, UP) -
     dot(deskCentre, UP) +
     (ROOM_CENTRE_FRACTION - 0.5) * (viewHeight / zoom);
+  // The plate only hangs out on the west side, so the desks move half of that
+  // overhang to the right of centre instead of losing room on both sides.
+  const plateShiftWorld = PLATE_OVERHANG_PX / 2 / zoom;
   const focus: Vec3 = [
-    deskCentre[0] + UP[0] * upShift,
-    deskCentre[1] + UP[1] * upShift,
-    deskCentre[2] + UP[2] * upShift,
+    deskCentre[0] + UP[0] * upShift - RIGHT[0] * plateShiftWorld,
+    deskCentre[1] + UP[1] * upShift - RIGHT[1] * plateShiftWorld,
+    deskCentre[2] + UP[2] * upShift - RIGHT[2] * plateShiftWorld,
   ];
 
   // verticalBias 0.5 centres the desks. A larger value pushes them lower on the
