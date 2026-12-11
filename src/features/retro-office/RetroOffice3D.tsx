@@ -2998,8 +2998,7 @@ export function RetroOffice3D({
     // Portrait: the same desk framing, zoomed in enough that the office fills the
     // phone screen instead of sitting in the top third with black bands around it.
     // The extra zoom only crops the empty east wing; the desks stay inside the frame.
-    if (isPortraitViewport)
-      return (viewportSize.w / (LOCAL_OFFICE_CANVAS_WIDTH * SCALE * 1.04)) * 1.35;
+    if (isPortraitViewport) return 34;
     const floorWidth = LOCAL_OFFICE_CANVAS_WIDTH * SCALE;
     const floorDepth = LOCAL_OFFICE_CANVAS_HEIGHT * SCALE;
     const zoomForWidth = viewportSize.w / (floorWidth * 1.04);
