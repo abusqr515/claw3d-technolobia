@@ -1,6 +1,8 @@
 # البينج اللي بيمنع خدمة Render المجانية من النوم.
 # دفعات الجسر للخارج مش بتتحسب نشاط، فالخدمة بتنام بعد ١٥ دقيقة سكون
 # والجسر بيموت معاها. البينج ده طلب داخلي كل ١٠ دقايق، في النافذة المسموحة بس.
+# الإنتاج أولًا: ده اللي المالك بيفتحه. staging بينضرب كمان لو حبيت، لكن فشله
+# مش بيفشّل التشغيل — المهم ألا يتوقف الإنتاج.
 name: office keepalive
 
 on:
@@ -13,13 +15,21 @@ jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - name: ping /health
+      - name: ping production /health
         run: |
           set -eu
-          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 90 https://technolobia-office-staging.onrender.com/health || echo "000")
-          echo "status=$code"
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 90 https://technolobia-office.onrender.com/health || echo "000")
+          echo "production status=$code"
           # 401 رد سليم: المهم إنه طلب داخلي وصل الخدمة وحيّاها.
           case "$code" in
             200|401) exit 0 ;;
             *) echo "keepalive failed with $code"; exit 1 ;;
           esac
+
+      - name: ping staging /health (best effort)
+        if: always()
+        continue-on-error: true
+        run: |
+          set -eu
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 90 https://technolobia-office-staging.onrender.com/health || echo "000")
+          echo "staging status=$code"
