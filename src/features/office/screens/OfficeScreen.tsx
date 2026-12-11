@@ -75,6 +75,7 @@ import {
   createFloorRosterCache,
 } from "@/lib/office/floorRoster";
 import {
+  DEFAULT_ACTIVE_FLOOR_ID,
   getOfficeFloor,
   listOfficeFloorsForProvider,
   resolveActiveOfficeFloorId,
@@ -1143,14 +1144,16 @@ export function OfficeScreen({
   const [deskAssignmentByDeskUid, setDeskAssignmentByDeskUid] = useState<
     Record<string, string>
   >({});
-  const [activeFloorId, setActiveFloorId] = useState<FloorId>("lobby");
+  const [activeFloorId, setActiveFloorId] = useState<FloorId>(
+    DEFAULT_ACTIVE_FLOOR_ID,
+  );
   const [pendingFloorRuntimeSwitch, setPendingFloorRuntimeSwitch] =
     useState<PendingFloorRuntimeSwitch | null>(null);
   const didAutoNavigateFromLobbyRef = useRef(false);
   const [floorRosterCache, setFloorRosterCache] = useState(() =>
     createFloorRosterCache(),
   );
-  const activeFloorIdRef = useRef<FloorId>("lobby");
+  const activeFloorIdRef = useRef<FloorId>(DEFAULT_ACTIVE_FLOOR_ID);
   const floorRosterCacheRef = useRef(floorRosterCache);
   const [gatewayModels, setGatewayModels] = useState<GatewayModelChoice[]>([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -6022,4 +6025,4 @@ export function OfficeScreen({
       />
     </main>
   );
-}
+  }
