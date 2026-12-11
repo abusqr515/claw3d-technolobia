@@ -166,7 +166,10 @@ export const AgentModel = memo(function AgentModel({
       agent.state === "standing" || isWorkout || agent.pingPongUntil
         ? Math.sin(frameValue * 0.03) * 0.01
         : 0;
-    groupRef.current.position.y = bounce + breathe;
+    // Seated pose: hips drop onto the chair seat and the legs fold forward, so an
+    // agent at its desk reads as sitting instead of standing on the chair.
+    const isSeated = agent.state === "sitting";
+    groupRef.current.position.y = isSeated ? -0.095 : bounce + breathe;
 
     if (leftArmRef.current) {
       leftArmRef.current.rotation.x = 0;
@@ -287,7 +290,9 @@ export const AgentModel = memo(function AgentModel({
     }
     if (leftLegRef.current) {
       leftLegRef.current.rotation.x =
-        agent.state === "walking"
+        isSeated
+          ? -1.32
+          : agent.state === "walking"
           ? walkPhase * 0.35
           : isDancing
             ? Math.sin(agent.frame * 0.22 + (agent.phaseOffset ?? 0)) * 0.35
@@ -307,7 +312,9 @@ export const AgentModel = memo(function AgentModel({
     }
     if (rightLegRef.current) {
       rightLegRef.current.rotation.x =
-        agent.state === "walking"
+        isSeated
+          ? -1.32
+          : agent.state === "walking"
           ? -walkPhase * 0.35
           : isDancing
             ? -Math.sin(agent.frame * 0.22 + (agent.phaseOffset ?? 0)) * 0.35
