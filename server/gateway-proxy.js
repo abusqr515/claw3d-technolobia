@@ -326,7 +326,11 @@ function createGatewayProxy(options) {
       try {
         const settings = await loadUpstreamSettings();
         upstreamUrl = typeof settings?.url === "string" ? settings.url.trim() : "";
-        upstreamToken = typeof settings?.token === "string" ? settings.token.trim() : "";
+        // Studio settings live in a file inside the container and are wiped on every
+        // Render deploy, so a token set there does not survive a restart. Fall back to
+        // STUDIO_GATEWAY_TOKEN from the environment, which does.
+        const tokenFromSettings = typeof settings?.token === "string" ? settings.token.trim() : "";
+        upstreamToken = tokenFromSettings || String(process.env.STUDIO_GATEWAY_TOKEN || "").trim();
         upstreamAdapterType =
           typeof settings?.adapterType === "string" && settings.adapterType.trim()
             ? settings.adapterType.trim().toLowerCase()
