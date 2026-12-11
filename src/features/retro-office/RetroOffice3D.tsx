@@ -916,6 +916,11 @@ function useAgentTick(
   const renderAgentsRef = useRef<RenderAgent[]>([]);
   const renderAgentLookupRef = useRef<Map<string, RenderAgent>>(new Map());
   const deskByAgentRef = useRef<Map<string, number>>(new Map());
+  // Last position where each agent still made progress toward its chair, so an agent
+  // stuck behind its neighbours is seated instead of walking in place forever.
+  const seatProgressRef = useRef<
+    Map<string, { x: number; y: number; since: number }>
+  >(new Map());
   const gymByAgentRef = useRef<Map<string, number>>(new Map());
   const qaByAgentRef = useRef<Map<string, number>>(new Map());
   const stickyUntilRef = useRef<Map<string, number>>(new Map());
@@ -2260,6 +2265,31 @@ function useAgentTick(
       const seat =
         typeof seatIndex === "number" ? deskLocations[seatIndex] : undefined;
       if (!seat) return agent;
+      const stuckSince = Date.now();
+      const progress = seatProgressRef.current.get(agent.id);
+      if (
+        !progress ||
+        Math.hypot(agent.x - progress.x, agent.y - progress.y) > 3
+      ) {
+        seatProgressRef.current.set(agent.id, {
+          x: agent.x,
+          y: agent.y,
+          since: stuckSince,
+        });
+      } else if (stuckSince - progress.since > 8000) {
+        // Eight seconds without moving means a jam, not a journey: sit the agent on
+        // its chair rather than leaving it shuffling in the middle of the floor.
+        seatProgressRef.current.delete(agent.id);
+        return {
+          ...agent,
+          x: seat.x,
+          y: seat.y,
+          facing: seat.facing ?? agent.facing,
+          state: "sitting" as const,
+          path: [],
+          interactionTarget: "desk" as const,
+        };
+      }
       const distance = Math.hypot(agent.x - seat.x, agent.y - seat.y);
       // The chair itself is furniture, so the nav grid hands back a free cell one
       // step away from it. Treat that step as "arrived" and put the agent on the
