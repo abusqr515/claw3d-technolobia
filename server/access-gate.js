@@ -1,4 +1,5 @@
 const crypto = require("node:crypto");
+const { verifyOAuthSession } = require("./oauth-session");
 
 
 const parseCookies = (header) => {
@@ -450,7 +451,11 @@ function createAccessGate(options) {
     // The studio token gate stays in force for every other path.
     if (entryUrl && entryUrl.pathname.startsWith("/auth/")) return false;
 
-    const auth = getAuthState(req);
+    // A valid OAuth session is an alternative to the studio token: either one
+    // gets you in, so the owner signs in once with Google.
+    const auth = verifyOAuthSession(req.headers?.cookie)
+      ? { authorized: true, limited: false }
+      : getAuthState(req);
     if (!auth.authorized) {
       const statusCode = auth.limited ? 429 : 401;
       const acceptsHtml = String(req.headers?.accept || "").includes("text/html");
@@ -489,7 +494,7 @@ function createAccessGate(options) {
 
   const allowUpgrade = (req) => {
     if (!enabled) return false;
-    return getAuthState(req).authorized;
+    return Boolean(verifyOAuthSession(req.headers?.cookie)) || getAuthState(req).authorized;
   };
 
   return { enabled, handleHttp, allowUpgrade };

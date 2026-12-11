@@ -1,6 +1,5 @@
 const http = require("node:http");
 const https = require("node:https");
-const { createHmac, timingSafeEqual } = require("node:crypto");
 const next = require("next");
 
 const { createAccessGate } = require("./access-gate");
@@ -122,30 +121,7 @@ async function main() {
 
 // OAuth gate: reject the WebSocket upgrade before it is upgraded. Same cookie
 // shape as the Next middleware (base64url(payload).base64url(HMAC-SHA256)).
-const verifyGateCookie = (cookieHeader) => {
-  const m = /(?:^|;\s*)tq_sess=([^;]+)/.exec(cookieHeader || "");
-  if (!m) return null;
-  const raw = m[1];
-  const i = raw.lastIndexOf(".");
-  if (i < 1) return null;
-  const payload = raw.slice(0, i);
-  const sig = raw.slice(i + 1);
-  const secret = process.env.SESSION_SECRET || "";
-  const allowed = String(process.env.ALLOWED_EMAIL || "").toLowerCase();
-  if (!secret || !allowed) return null;
-  const want = createHmac("sha256", secret).update(payload).digest("base64url");
-  const a = Buffer.from(want);
-  const b = Buffer.from(sig);
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
-  try {
-    const j = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
-    if (!j.x || j.x < Date.now()) return null;
-    if (String(j.e || "").toLowerCase() !== allowed) return null;
-    return j;
-  } catch {
-    return null;
-  }
-};
+const { verifyOAuthSession: verifyGateCookie } = require("./oauth-session");
 
   const handleServerUpgrade = (req, socket, head) => {
     if (!verifyGateCookie(req.headers.cookie)) {
