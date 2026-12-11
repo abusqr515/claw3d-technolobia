@@ -53,6 +53,10 @@ export type OfficeBrief = {
   orders_month: BriefMetric;
   agents_working: BriefMetric;
   open_tasks: BriefMetric;
+  /** صفوف القاعدة المفتوحة قبل دمج التكرار: الرقم الصغير التاني على الشاشة. */
+  open_task_rows_total: BriefMetric;
+  /** تفكيك المهام المفتوحة المتميزة بالحالة (مجموعه = open_tasks.value). */
+  open_tasks_by_status: Record<string, number>;
   pending_approvals: BriefMetric;
 };
 
@@ -167,7 +171,9 @@ export const readOfficeBrief = async (): Promise<OfficeBrief> => {
     orders_pending: metric(null, "orders whose current status is still open", "not_read"),
     orders_month: metric(null, "orders from the first of the month to now", "not_read"),
     agents_working: metric(null, "agents_state rows whose status is working", "not_read"),
-    open_tasks: metric(null, "office_tasks rows with an open status", "not_read"),
+    open_tasks: metric(null, "office_tasks open rows deduped by title+agent+status", "not_read"),
+    open_task_rows_total: metric(null, "office_tasks rows with an open status, before dedupe", "not_read"),
+    open_tasks_by_status: {},
     pending_approvals: metric(null, "approval_requests rows still waiting for a decision", "not_read"),
   };
 
@@ -178,6 +184,7 @@ export const readOfficeBrief = async (): Promise<OfficeBrief> => {
     brief.orders_month = metric(null, brief.orders_month.basis, reason);
     brief.agents_working = metric(null, brief.agents_working.basis, reason);
     brief.open_tasks = metric(null, brief.open_tasks.basis, reason);
+    brief.open_task_rows_total = metric(null, brief.open_task_rows_total.basis, reason);
     brief.pending_approvals = metric(null, brief.pending_approvals.basis, reason);
     return brief;
   }
@@ -240,8 +247,28 @@ export const readOfficeBrief = async (): Promise<OfficeBrief> => {
 
   try {
     const tasks = await readOfficeTableRows("office_tasks", 500);
-    const openRows = tasks.filter((row) => OPEN_TASK_STATUS.has(asText(row.status)));
-    brief.open_tasks = metric(openRows.length, `${brief.open_tasks.basis} (${tasks.length} rows read)`);
+    const isTestRow = (row: Record<string, unknown>) => {
+      const payload = (row.payload ?? {}) as Record<string, unknown>;
+      return payload.test === true;
+    };
+    // الصفوف المفتوحة: صفوف الاختبار (payload.test=true) برّه العدّ من الأول.
+    const openRows = tasks.filter((row) => OPEN_TASK_STATUS.has(asText(row.status)) && !isTestRow(row));
+    // المهام المفتوحة المتميزة: نفس مفتاح الدمج اللي الجسر بيستخدمه
+    // (عنوان + وكيل + حالة). الرقم الكبير على الشاشة هو ده.
+    const dedupeKey = (row: Record<string, unknown>) =>
+      [asText(row.title), asText(row.agent_code).toUpperCase(), asText(row.status)].join("::");
+    const distinctOpen = openRows.filter((row, index, all) => all.findIndex((other) => dedupeKey(other) === dedupeKey(row)) === index);
+    const openByStatus: Record<string, number> = {};
+    for (const row of distinctOpen) {
+      const status = asText(row.status) || "unknown";
+      openByStatus[status] = (openByStatus[status] ?? 0) + 1;
+    }
+    brief.open_tasks = metric(
+      distinctOpen.length,
+      `${brief.open_tasks.basis} (${tasks.length} rows read, ${openRows.length} open rows, ${distinctOpen.length} distinct)`,
+    );
+    brief.open_task_rows_total = metric(openRows.length, `${brief.open_task_rows_total.basis} (${tasks.length} rows read)`);
+    brief.open_tasks_by_status = openByStatus;
     // المهام المفتوحة بعناوينها: ده اللي بيخلي «إيه اللي واقف؟» له إجابة.
     brief.open_task_rows = openRows
       .map((row) => ({
@@ -255,6 +282,7 @@ export const readOfficeBrief = async (): Promise<OfficeBrief> => {
       .slice(0, 40);
   } catch (error) {
     brief.open_tasks = metric(null, brief.open_tasks.basis, failureReason(error, "office_tasks"));
+    brief.open_task_rows_total = metric(null, brief.open_task_rows_total.basis, failureReason(error, "office_tasks"));
   }
 
   try {
