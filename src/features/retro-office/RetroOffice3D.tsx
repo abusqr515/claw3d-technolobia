@@ -2463,6 +2463,7 @@ const buildInitialFurnitureLayout = (
 
 export function RetroOffice3D({
   agents,
+  rosterOverride,
   officeCenterSignal = 0,
   animationState = null,
   readOnly = false,
@@ -2566,6 +2567,7 @@ export function RetroOffice3D({
   onTaskBoardRefreshCronJobs,
 }: {
   agents: OfficeAgent[];
+  rosterOverride?: { agents: OfficeAgent[]; registered: number } | null;
   officeCenterSignal?: number;
   animationState?: Pick<
     OfficeAnimationState,
@@ -3383,13 +3385,20 @@ export function RetroOffice3D({
     qaImmersive ||
     standupImmersive ||
     kanbanImmersive;
+  const rosterAgents = useMemo(
+    () =>
+      rosterOverride && rosterOverride.agents.length > 0
+        ? rosterOverride.agents
+        : agents,
+    [agents, rosterOverride],
+  );
   const compactRosterAgents = useMemo(
-    () => agents.slice(0, COMPACT_AGENT_BADGE_LIMIT),
-    [agents],
+    () => rosterAgents.slice(0, COMPACT_AGENT_BADGE_LIMIT),
+    [rosterAgents],
   );
   const hiddenAgentCount = Math.max(
     0,
-    agents.length - compactRosterAgents.length,
+    rosterAgents.length - compactRosterAgents.length,
   );
   const standupActive =
     standupMeeting?.phase === "gathering" ||
@@ -3782,7 +3791,7 @@ export function RetroOffice3D({
       return () => {
         window.clearTimeout(timer);
       };
-    }
+            }
   }, [activeAtmUid, monitorAgentId]);
 
   useEffect(() => {
@@ -6311,8 +6320,11 @@ export function RetroOffice3D({
             >
               <Users className="h-3.5 w-3.5" />
               <span>
-                {arNum(agents.length)}{" "}
-                {agents.length >= 3 && agents.length <= 10 ? "وكلاء" : "وكيل"}
+                {rosterOverride && rosterOverride.agents.length > 0
+                  ? `${arNum(rosterAgents.length)} مقعد مشغول · من ${arNum(rosterOverride.registered)} وكيل مسجل`
+                  : `${arNum(agents.length)} ${
+                      agents.length >= 3 && agents.length <= 10 ? "وكلاء" : "وكيل"
+                    }`}
               </span>
             </button>
           </div>
