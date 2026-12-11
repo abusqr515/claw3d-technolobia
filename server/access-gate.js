@@ -303,31 +303,6 @@ function createAccessGate(options) {
     // Fail closed: a deployment without a token must never serve anything.
     if (!enabled) return denyAll(req, res);
 
-    // فحص صحة عام للمراقب الخارجي: ٢٠٠ ومعاه وقت السيرفر وبس — مفيش أعداد
-    // ولا مفاتيح ولا إصدار. مكانه بعد فحص التوكن عشان السيرفر يفضل مقفول لو
-    // التوكن نفسه مش متظبط، وقبل بوابة الدخول عشان المراقب ما يحتاجش جلسة.
-    const healthUrl = (() => {
-      try {
-        return new URL(String(req.url || "/"), "http://studio.local");
-      } catch {
-        return null;
-      }
-    })();
-    if (healthUrl && healthUrl.pathname === "/healthz") {
-      const method = String(req.method || "GET").toUpperCase();
-      if (method === "GET" || method === "HEAD") {
-        res.statusCode = 200;
-        res.setHeader("Content-Type", "application/json; charset=utf-8");
-        res.setHeader("Cache-Control", "no-store");
-        res.end(JSON.stringify({ ok: true, ts: new Date().toISOString() }));
-        return true;
-      }
-      res.statusCode = 405;
-      res.setHeader("Content-Type", "application/json; charset=utf-8");
-      res.end(JSON.stringify({ error: "method_not_allowed" }));
-      return true;
-    }
-
     // جسر المكتب بيتكلم مع السيرفر نفسه على 127.0.0.1 من غير بروكسي، وده مش
     // طلب خارجي: بنسمحه عشان يسحب أوامر المحرك وينفذها على القاعدة.
     const remoteAddress = String((req.socket && req.socket.remoteAddress) || "");
