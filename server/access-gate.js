@@ -171,6 +171,7 @@ function createAccessGate(options) {
     Number(process.env.OWNER_LINK_TTL_SECONDS || 30 * 60),
   );
   const OWNER_LINK_MAX_USES = Math.max(1, Number(process.env.OWNER_LINK_MAX_USES || 5));
+  const OWNER_LONG_MAX_USES = Math.max(1, Number(process.env.OWNER_LINK_DAY_MAX_USES || 3));
   const ownerLinkKey = crypto.createHmac("sha256", token).update("owner-link:v1").digest();
   const signOwnerLinkExpiry = (exp) =>
     crypto.createHmac("sha256", ownerLinkKey).update(String(exp)).digest("base64url");
@@ -181,7 +182,11 @@ function createAccessGate(options) {
   // رابط المالك طويل المدى: نفس التوقيع لكن بمدة سنة وبلا حد للاستخدام، عشان
   // المالك يفتح المقر بضغطة من غير إيميل. بيتلغي ويتجدد في خطوة واحدة بتغيير
   // STUDIO_ACCESS_TOKEN وإعادة النشر.
-  const OWNER_LONG_TTL_SECONDS = 365 * 24 * 60 * 60;
+  // عمر رابط المالك: ٢٤ ساعة افتراضيًا، ويتحدد من البيئة لو احتاج.
+  const OWNER_LONG_TTL_SECONDS = Math.max(
+    300,
+    Number(process.env.OWNER_LINK_DAY_TTL_SECONDS || 24 * 60 * 60),
+  );
   const signLongOwnerLinkExpiry = (exp) =>
     crypto.createHmac("sha256", ownerLinkKey).update(`long:${exp}`).digest("base64url");
   const mintOwnerLongLinkToken = (nowMs = Date.now()) => {
@@ -197,7 +202,13 @@ function createAccessGate(options) {
     if (!/^[0-9]{1,12}$/.test(expPart) || !sigPart) return false;
     const exp = Number(expPart);
     if (!safeCompare(sigPart, signLongOwnerLinkExpiry(exp))) return false;
-    return exp * 1000 > nowMs;
+    if (exp * 1000 <= nowMs) return false;
+    // استخدام محدود: الخريطة في الذاكرة، فمضمونة جوه عمر العملية بس؛ الضمان
+    // الحقيقي هو عمر الرابط نفسه.
+    const used = usedOwnerLinkTokens.get(value);
+    if (used && used.uses >= OWNER_LONG_MAX_USES) return false;
+    usedOwnerLinkTokens.set(value, { exp, uses: (used ? used.uses : 0) + 1 });
+    return true;
   };
   const usedOwnerLinkTokens = new Map();
   const pruneUsedOwnerLinkTokens = (nowMs) => {
