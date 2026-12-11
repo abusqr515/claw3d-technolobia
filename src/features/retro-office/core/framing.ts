@@ -68,6 +68,7 @@ export const fitDeskFrameToViewport = (
     width,
     height,
     sideMarginPx,
+    centre,
     verticalBias = 0.5,
     minZoom = 10,
     maxZoom = 60,
@@ -75,6 +76,7 @@ export const fitDeskFrameToViewport = (
     width: number;
     height: number;
     sideMarginPx: number;
+    centre?: Vec3;
     verticalBias?: number;
     minZoom?: number;
     maxZoom?: number;
@@ -87,10 +89,9 @@ export const fitDeskFrameToViewport = (
     Math.max(minZoom, usableWidth / Math.max(0.001, projectedWidth)),
   );
 
-  const centre = toWorld(
-    (frame.minX + frame.maxX) / 2,
-    (frame.minY + frame.maxY) / 2,
-  );
+  const focus =
+    centre ??
+    toWorld((frame.minX + frame.maxX) / 2, (frame.minY + frame.maxY) / 2);
 
   // verticalBias 0.5 centres the desks. A larger value pushes them lower on the
   // screen (useful when a header bar owns the top of the viewport).
@@ -98,9 +99,9 @@ export const fitDeskFrameToViewport = (
 
   return {
     target: [
-      centre[0] + UP[0] * shift,
-      centre[1] + UP[1] * shift,
-      centre[2] + UP[2] * shift,
+      focus[0] + UP[0] * shift,
+      focus[1] + UP[1] * shift,
+      focus[2] + UP[2] * shift,
     ],
     zoom,
   };
