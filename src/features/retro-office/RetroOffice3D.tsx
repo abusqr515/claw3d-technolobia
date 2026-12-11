@@ -431,7 +431,7 @@ function CameraRig({ target }: { target: [number, number, number] }) {
 }
 
 
-/** A readable name plate over every occupied desk: the employee's name and code, never a product name. */
+/** لافتة فوق راس كل وكيل: الاسم + الحالة + آخر مهمة. مربوطة بالوكيل نفسه، مش بالأثاث. */
 type PlateAgent = {
   id: string;
   name: string;
@@ -459,51 +459,35 @@ const plateTaskText = (value: string | null | undefined): string => {
   return text.length > 26 ? `${text.slice(0, 26)}…` : text;
 };
 
-const DeskNamePlates = memo(function DeskNamePlates({
-  deskItems,
+const AgentNameLabels = memo(function AgentNameLabels({
   agents,
-  assignedDeskIndexByAgentId,
+  agentsRef,
+  lookupRef,
 }: {
-  deskItems: FurnitureItem[];
   agents: PlateAgent[];
-  assignedDeskIndexByAgentId: Record<string, number>;
+  agentsRef: React.RefObject<RenderAgent[]>;
+  lookupRef: React.RefObject<Map<string, RenderAgent>>;
 }) {
-  const plateNodesRef = useRef<Map<string, HTMLDivElement>>(new Map());
-  const plateShiftsRef = useRef<Map<string, number>>(new Map());
-  const plates = useMemo(() => {
-    const out: {
-      key: string;
-      x: number;
-      z: number;
-      name: string;
-      code: string;
-      state: string;
-      stateText: string;
-      task: string;
-    }[] = [];
-    for (const agent of agents) {
-      const index = assignedDeskIndexByAgentId[agent.id];
-      const item = typeof index === "number" ? deskItems[index] : undefined;
-      if (!item) continue;
-      const [wx, , wz] = toWorld(item.x + 50, item.y + 28);
-      const code = (agent.subtitle ?? "").split("·")[0]?.trim() ?? "";
-      const state = agent.status ?? "idle";
-      out.push({
-        key: agent.id,
-        x: wx,
-        z: wz,
-        name: agent.name,
-        code: /^E\d+$/.test(code) ? code : "",
-        state,
-        stateText: PLATE_STATE_TEXT[state] ?? "فاضي",
-        task: plateTaskText(agent.task),
-      });
-    }
-    return out;
-  }, [agents, assignedDeskIndexByAgentId, deskItems]);
+  const groupRefs = useRef<Map<string, THREE.Group>>(new Map());
+  const labelRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const labelShiftsRef = useRef<Map<string, number>>(new Map());
 
-  // اللافتات بتتراكب على الشاشة الصغيرة: كل لافتة بتتحرك لتحت لحد ما تبقى
-  // منفصلة عن اللي قبلها. مفيش لافتة بتختفي — بس بتتحرك.
+  // اللافتة بتتحرك مع الوكيل كل فريم: نفس الإحداثيات اللي الجسم بيتحرك بيها.
+  useFrame(() => {
+    for (const agent of agents) {
+      const group = groupRefs.current.get(agent.id);
+      if (!group) continue;
+      const live =
+        lookupRef.current?.get(agent.id) ??
+        agentsRef.current?.find((candidate) => candidate.id === agent.id);
+      if (!live) continue;
+      const [wx, , wz] = toWorld(live.x, live.y);
+      group.position.set(wx, 1.62, wz);
+    }
+  });
+
+  // اللافتات بتتراكب لما وكيلين يبقوا جنب بعض: كل لافتة بتتحرك لتحت لحد ما
+  // تبقى منفصلة عن اللي قبلها. مفيش لافتة بتختفي — بس بتتحرك.
   useEffect(() => {
     let frame = 0;
     let lastPass = 0;
@@ -519,11 +503,11 @@ const DeskNamePlates = memo(function DeskNamePlates({
         left: number;
         right: number;
       }[] = [];
-      plateNodesRef.current.forEach((el, key) => {
+      labelRefs.current.forEach((el, key) => {
         if (!el.isConnected) return;
         const rect = el.getBoundingClientRect();
         if (!rect.width && !rect.height) return;
-        const shift = plateShiftsRef.current.get(key) ?? 0;
+        const shift = labelShiftsRef.current.get(key) ?? 0;
         nodes.push({
           key,
           el,
@@ -550,8 +534,8 @@ const DeskNamePlates = memo(function DeskNamePlates({
           bottom += delta;
         }
         const shift = Math.round(top - node.top);
-        if (shift !== (plateShiftsRef.current.get(node.key) ?? 0)) {
-          plateShiftsRef.current.set(node.key, shift);
+        if (shift !== (labelShiftsRef.current.get(node.key) ?? 0)) {
+          labelShiftsRef.current.set(node.key, shift);
           node.el.style.transform = shift ? `translateY(${shift}px)` : "";
         }
         placed.push({ top, bottom, left: node.left, right: node.right });
@@ -563,33 +547,43 @@ const DeskNamePlates = memo(function DeskNamePlates({
 
   return (
     <>
-      {plates.map((plate) => (
-        <Html key={plate.key} position={[plate.x, 0.95, plate.z]} center zIndexRange={[5, 0]} style={{ pointerEvents: "none" }}>
-          <div
-            dir="rtl"
-            data-plate={plate.key}
+      {agents.map((agent) => {
+        const state = agent.status ?? "idle";
+        return (
+          <group
+            key={agent.id}
             ref={(node) => {
-              if (node) plateNodesRef.current.set(plate.key, node);
-              else {
-                plateNodesRef.current.delete(plate.key);
-                plateShiftsRef.current.delete(plate.key);
-              }
+              if (node) groupRefs.current.set(agent.id, node);
+              else groupRefs.current.delete(agent.id);
             }}
-            className="w-[96px] rounded-md border border-amber-500/50 bg-[#120e08]/90 px-1 py-0.5 text-center text-[9px] leading-[1.2] font-bold text-amber-100 shadow md:w-auto md:whitespace-nowrap md:px-2 md:text-[11px]"
           >
-            <div className="truncate">
-              {plate.code ? <span className="text-amber-400 md:ml-1 md:inline">{plate.code} </span> : null}
-              <span>{plate.name}</span>
-            </div>
-            <div className={`text-[8px] font-semibold md:text-[10px] ${PLATE_STATE_CLASS[plate.state] ?? "text-slate-300"}`}>
-              {plate.stateText}
-            </div>
-            <div className="truncate text-[8px] font-medium text-amber-200/80 md:text-[10px]">
-              {plate.task || "من غير مهمة"}
-            </div>
-          </div>
-        </Html>
-      ))}
+            <Html position={[0, 0, 0]} center zIndexRange={[5, 0]} style={{ pointerEvents: "none" }}>
+              <div
+                dir="rtl"
+                data-plate={agent.id}
+                ref={(node) => {
+                  if (node) labelRefs.current.set(agent.id, node);
+                  else {
+                    labelRefs.current.delete(agent.id);
+                    labelShiftsRef.current.delete(agent.id);
+                  }
+                }}
+                className="w-[96px] rounded-md border border-amber-500/50 bg-[#120e08]/90 px-1 py-0.5 text-center text-[9px] leading-[1.2] font-bold text-amber-100 shadow md:w-auto md:whitespace-nowrap md:px-2 md:text-[11px]"
+              >
+                <div className="truncate">
+                  <span>{agent.name}</span>
+                </div>
+                <div className={`text-[8px] font-semibold md:text-[10px] ${PLATE_STATE_CLASS[state] ?? "text-slate-300"}`}>
+                  {PLATE_STATE_TEXT[state] ?? "فاضي"}
+                </div>
+                <div className="truncate text-[8px] font-medium text-amber-200/80 md:text-[10px]">
+                  {plateTaskText(agent.task) || "من غير مهمة"}
+                </div>
+              </div>
+            </Html>
+          </group>
+        );
+      })}
     </>
   );
 });
@@ -5583,11 +5577,6 @@ export function RetroOffice3D({
 
             {/* Floor + walls — always visible, no async loading. */}
             <SceneFloorAndWalls showRemoteOffice={remoteOfficeEnabled} />
-            <DeskNamePlates
-              deskItems={deskItems}
-              agents={agents}
-              assignedDeskIndexByAgentId={assignedDeskIndexByAgentId}
-            />
 
             {/* Wall pictures — procedural, no async loading. */}
             <SceneWallPictures showRemoteOffice={remoteOfficeEnabled} />
@@ -6028,6 +6017,13 @@ export function RetroOffice3D({
             ) : null}
 
             {/* Removed standalone Jukebox as it's now in the furniture loop */}
+
+            {/* Labels ride the agents themselves, so every floor that has agents has labels. */}
+            <AgentNameLabels
+              agents={sceneAgents.filter((agent) => !("role" in agent)) as PlateAgent[]}
+              agentsRef={renderAgentsRef}
+              lookupRef={renderAgentLookupRef}
+            />
 
             {/* Agents — purely imperative, driven by renderAgentsRef inside useFrame. */}
             {sceneAgents.map((agent) => {
