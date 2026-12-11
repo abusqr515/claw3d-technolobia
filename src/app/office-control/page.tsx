@@ -247,6 +247,39 @@ export default function OfficeControlPage() {
   const [snapAgeMin, setSnapAgeMin] = useState<number | null>(null);
   const router = useRouter();
 
+  // البريف المقيس: مصدر أرقام الكروت الأربعة. مفيش رقم من لقطة الإنجن ولا من عدّ محلي.
+  const [brief, setBrief] = useState<{ crew: number; working: number; waiting: number; open: number } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const pull = async () => {
+      try {
+        const res = await fetch("/api/office/brief", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          agents?: unknown[];
+          agents_working?: { value?: number | null };
+          pending_approvals?: { value?: number | null };
+          open_tasks?: { value?: number | null };
+        };
+        if (!alive) return;
+        setBrief({
+          crew: Array.isArray(data.agents) ? data.agents.length : 0,
+          working: Number(data.agents_working?.value ?? 0),
+          waiting: Number(data.pending_approvals?.value ?? 0),
+          open: Number(data.open_tasks?.value ?? 0),
+        });
+      } catch {
+        /* سايبين «—» زي ما هي لحد ما البريف يرجع */
+      }
+    };
+    void pull();
+    const timer = setInterval(() => void pull(), 60000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, []);
+
   const load = useCallback(async () => {
     try {
       const [stateRes, approvalRes, inboxRes, execRes] = await Promise.all([
@@ -441,10 +474,12 @@ export default function OfficeControlPage() {
     }
   }, [load, nameOf, selected, title]);
 
-  const running = useTween(counts.running);
-  const waiting = useTween(rows.length);
-  const opened = useTween(openTasks);
-  const crew = useTween(roster.length);
+  // أرقام الكروت من مصدر واحد بس: البريف المقيس من الصفوف الحقيقية.
+  // لو البريف لسه مجاش، الشاشة بتقول «—» بدل ما تعرض رقم من مصدر تاني.
+  const running = brief ? brief.working : null;
+  const waiting = brief ? brief.waiting : null;
+  const opened = brief ? brief.open : null;
+  const crew = brief ? brief.crew : null;
 
   return (
     <main dir="rtl" className="hud-root mx-auto h-[100dvh] w-full max-w-[520px] overflow-y-auto overflow-x-hidden px-3 pb-24">
@@ -489,7 +524,7 @@ export default function OfficeControlPage() {
           <div key={tile.label} className="hud-tile">
             <p className="text-[10px] text-[#5f8db5]">{tile.label}</p>
             <p className="hud-figure text-[22px] font-bold tabular-nums" style={{ color: tile.tone }}>
-              {ar(tile.value)}
+              {tile.value === null ? "—" : ar(tile.value)}
             </p>
           </div>
         ))}
