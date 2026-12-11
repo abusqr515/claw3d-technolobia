@@ -1274,7 +1274,13 @@ export function OfficeScreen({
       try {
         const settings = await settingsCoordinator.loadSettings({ maxAgeMs: 30_000 });
         if (!settings || cancelled) return;
-        setActiveFloorId(resolveStudioActiveFloorId(settings));
+        // The demo lobby is the onboarding floor, not a work floor: if it was the
+        // last saved floor, open on the main floor where the desks are instead of
+        // landing the owner on an empty lobby with the team standing around.
+        const savedFloorId = resolveStudioActiveFloorId(settings);
+        setActiveFloorId(
+          savedFloorId === "lobby" ? DEFAULT_ACTIVE_FLOOR_ID : savedFloorId,
+        );
       } catch (error) {
         if (!cancelled) {
           console.error("Failed to load active floor preference.", error);
@@ -6025,4 +6031,4 @@ export function OfficeScreen({
       />
     </main>
   );
-  }
+      }
