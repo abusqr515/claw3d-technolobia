@@ -1366,3 +1366,10 @@ textarea:focus::-webkit-scrollbar {
     min-width: 44px;
   }
 }
+
+/* Owner rule (11 Dec): the focused agent plate on phones must show the whole
+   name. Its box is 62px wide, which wrapped the role name onto three lines and
+   clipped the last one; 104px keeps it on one line. */
+.w-\[62px\] {
+  width: 104px !important;
+}
