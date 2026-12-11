@@ -1011,7 +1011,7 @@ function AdaptiveDprController() {
 // concrete targets, paths, and per-frame actor motion.
 function useAgentTick(
   agents: SceneActor[],
-  deskLocations: { x: number; y: number }[],
+  deskLocations: { x: number; y: number; facing?: number }[],
   assignedDeskIndexByAgentId: Record<string, number> = {},
   gymWorkoutLocations: {
     x: number;
@@ -1525,7 +1525,7 @@ function useAgentTick(
               ? "standing"
               : "walking";
           ns.facing = phoneBoothRoute.facing;
-        } else if (effectiveStatus === "working" && deskPos) {
+        } else if (effectiveStatus !== "error" && deskPos) {
           ns.pingPongUntil = undefined;
           ns.pingPongTargetX = undefined;
           ns.pingPongTargetY = undefined;
@@ -1549,6 +1549,7 @@ function useAgentTick(
           ns.targetY = deskPos.y;
           if (targetChanged)
             ns.path = planPath(existing.x, existing.y, deskPos.x, deskPos.y);
+          if (typeof deskPos.facing === "number") ns.facing = deskPos.facing;
           ns.state =
             Math.hypot(existing.x - deskPos.x, existing.y - deskPos.y) < 15
               ? "sitting"
@@ -2332,9 +2333,56 @@ function useAgentTick(
       };
     });
 
+    // Default posture: an agent with a seat sits on it. Only a real activity
+    // (meeting, gym, QA lab, booths, ping pong, error, away) keeps it off the desk,
+    // so the floor reads as a working office instead of people standing around.
+    const seated = moved.map((agent) => {
+      if (
+        agent.status === "error" ||
+        agent.state === "away" ||
+        agent.state === "dancing" ||
+        agent.pingPongUntil !== undefined
+      ) {
+        return agent;
+      }
+      if (agent.interactionTarget && agent.interactionTarget !== "desk") {
+        return agent;
+      }
+      const seatIndex = deskByAgentRef.current.get(agent.id);
+      const seat =
+        typeof seatIndex === "number" ? deskLocations[seatIndex] : undefined;
+      if (!seat) return agent;
+      const distance = Math.hypot(agent.x - seat.x, agent.y - seat.y);
+      if (distance < 8) {
+        return {
+          ...agent,
+          x: seat.x,
+          y: seat.y,
+          facing: seat.facing ?? agent.facing,
+          state: "sitting" as const,
+          path: [],
+        };
+      }
+      if (
+        agent.targetX === seat.x &&
+        agent.targetY === seat.y &&
+        agent.path.length > 0
+      ) {
+        return agent;
+      }
+      return {
+        ...agent,
+        targetX: seat.x,
+        targetY: seat.y,
+        path: planPath(agent.x, agent.y, seat.x, seat.y),
+        state: "walking" as const,
+        interactionTarget: "desk" as const,
+      };
+    });
+
     // Collision bump — when agents overlap, stop them briefly and reroute them
     // in different directions without the old hard shove.
-    const movedWithCollisions = applyAgentCollisionBumps({ agents: moved, now });
+    const movedWithCollisions = applyAgentCollisionBumps({ agents: seated, now });
 
     renderAgentsRef.current = movedWithCollisions;
     const renderAgentLookup = renderAgentLookupRef.current;
@@ -5585,10 +5633,10 @@ export function RetroOffice3D({
             />
 
             {/* Floor + walls — always visible, no async loading. */}
-            <SceneFloorAndWalls showRemoteOffice={remoteOfficeEnabled} />
+            <SceneFloorAndWalls showRemoteOffice={false} />
 
             {/* Wall pictures — procedural, no async loading. */}
-            <SceneWallPictures showRemoteOffice={remoteOfficeEnabled} />
+            <SceneWallPictures showRemoteOffice={false} />
 
             {/* Environment lighting — async, wrapped in its own Suspense so floor stays visible. */}
             <Suspense fallback={null}>
@@ -6021,9 +6069,9 @@ export function RetroOffice3D({
               )}
             </Suspense>
 
-            {remoteLayoutFurniture.length > 0 ? (
-              <ReadOnlyFurnitureClone furniture={remoteLayoutFurniture} />
-            ) : null}
+            {/* One floor: the second read-only office plate and the divider wall
+                between them are gone. Remote presence agents walk this floor like
+                everyone else. */}
 
             {/* Removed standalone Jukebox as it's now in the furniture loop */}
 
