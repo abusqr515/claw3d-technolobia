@@ -51,7 +51,12 @@ export const pushOfficeSnapshot = async (): Promise<SyncResult> => {
       const payload = (row.payload ?? {}) as Record<string, unknown>;
       return openStatuses.has(status) && payload.test !== true;
     });
-    const salesUrl = "https://sales-today.saqrmashaal515.workers.dev/sales/today";
+    // جامع المبيعات: مصدر واحد للخمسة أرقام. العنوان والمفتاح من البيئة،
+    // والسبب بيتكتب بالكود الحقيقي (http_401 مثلًا) مش بكلمة عامة.
+    const salesUrl = String(
+      process.env.SALES_METRICS_URL ?? "https://sales-today.saqrmashaal515.workers.dev/sales/today",
+    ).trim();
+    const salesKey = String(process.env.SALES_METRICS_KEY ?? "").trim();
     let sales: {
       contacted: number | null;
       replies: number | null;
@@ -68,27 +73,56 @@ export const pushOfficeSnapshot = async (): Promise<SyncResult> => {
       deals: null,
       value_egp: null,
       period: at.slice(0, 10),
-      reason: "worker_not_configured",
+      reason: salesUrl ? "not_fetched" : "not_configured",
     };
-    try {
-      const res = await fetch(salesUrl, { cache: "no-store", signal: AbortSignal.timeout(4000) });
-      const data = (await res.json()) as Record<string, unknown>;
-      if (res.ok && data.ok === true) {
-        const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
-        sales = {
-          contacted: num(data.contacted),
-          replies: num(data.replies),
-          offers: num(data.offers),
-          deals: num(data.deals),
-          value_egp: num(data.value_egp),
-          period: at.slice(0, 10),
-          source: String(data.source ?? "technolobia-orders"),
-        };
-      } else {
-        sales.reason = `worker_error_${res.status}`;
+    if (salesUrl) {
+      let res: Response | null = null;
+      try {
+        res = await fetch(salesUrl, {
+          cache: "no-store",
+          signal: AbortSignal.timeout(5000),
+          headers: { accept: "application/json", ...(salesKey ? { "x-metrics-key": salesKey } : {}) },
+        });
+      } catch (error) {
+        const name = String((error as { name?: unknown })?.name ?? "");
+        sales.reason = name === "TimeoutError" || name === "AbortError" ? "timeout" : "network_error";
       }
-    } catch {
-      sales.reason = "worker_unreachable";
+      if (res) {
+        if (!res.ok) {
+          sales.reason = `http_${res.status}`;
+        } else {
+          let data: Record<string, unknown> | null = null;
+          try {
+            data = (await res.json()) as Record<string, unknown>;
+          } catch {
+            data = null;
+          }
+          if (!data) {
+            sales.reason = "bad_json";
+          } else if (data.ok === false) {
+            sales.reason = "bad_payload";
+          } else {
+            const num = (value: unknown) =>
+              typeof value === "number" && Number.isFinite(value) ? value : null;
+            const picked = {
+              contacted: num(data.contacted),
+              replies: num(data.replies),
+              offers: num(data.offers),
+              deals: num(data.deals),
+              value_egp: num(data.value_egp),
+            };
+            const missing = Object.entries(picked)
+              .filter(([, value]) => value === null)
+              .map(([key]) => key);
+            sales = {
+              ...picked,
+              period: String(data.period ?? at.slice(0, 10)),
+              source: String(data.source ?? "technolobia-orders"),
+              ...(missing.length ? { reason: `missing_fields:${missing.join(",")}` } : {}),
+            };
+          }
+        }
+      }
     }
 
     const body = {
