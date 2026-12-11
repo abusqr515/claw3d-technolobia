@@ -10,6 +10,7 @@ import {
   DISTRICT_CAMERA_ZOOM,
 } from "@/features/retro-office/core/district";
 import { toWorld } from "@/features/retro-office/core/geometry";
+import { getLastFitZoom } from "@/features/retro-office/core/framing";
 import type { RenderAgent } from "@/features/retro-office/core/types";
 
 export type CameraPreset = {
@@ -62,6 +63,14 @@ export function CameraAnimator({
   }, [camera]);
 
   useFrame(() => {
+    const fitZoom = getLastFitZoom();
+    if (!presetRef.current && fitZoom !== null) {
+      const orthographic = camera as THREE.OrthographicCamera;
+      if (Math.abs(orthographic.zoom - fitZoom) > 0.01) {
+        orthographic.zoom += (fitZoom - orthographic.zoom) * 0.2;
+        orthographic.updateProjectionMatrix();
+      }
+    }
     if (
       typeof window !== "undefined" &&
       window.location.search.includes("debugCam")
