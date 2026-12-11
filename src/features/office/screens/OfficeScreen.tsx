@@ -5244,9 +5244,9 @@ export function OfficeScreen({
         }}
       />
 
-      {officeTotals && state.agents.length > 0 ? (
-        <div className="pointer-events-none fixed left-1/2 top-16 z-30 -translate-x-1/2 rounded-full border border-cyan-400/25 bg-black/70 px-3 py-1 font-mono text-[10px] text-cyan-100/80 backdrop-blur">
-          {arNum(state.agents.length)} على الأرض · {arNum(Math.max(officeTotals.agents - state.agents.length, 0))} في الطابور
+      {officeTotals && allVisibleAgents.length > 0 ? (
+        <div className="pointer-events-none fixed left-1/2 top-[4.1rem] z-30 -translate-x-1/2 rounded-full border border-cyan-400/25 bg-black/70 px-3 py-1 font-mono text-[10px] text-cyan-100/80 backdrop-blur">
+          {arNum(allVisibleAgents.length)} على الأرض · {arNum(Math.max(officeTotals.agents - allVisibleAgents.length, 0))} في الطابور
         </div>
       ) : null}
 
