@@ -23,6 +23,7 @@ export type SyncResult = {
   at: string;
   counts: { agents: number; tasks: number; approvals: number; task_agents?: number };
   tasks_open?: number;
+  tasks_distinct?: number;
   tasks_excluded?: Array<{ id: string; external_id?: string | null; created_at?: string | null; title: string; status: string; agent_code: string }>;
   tasks_by_status?: Record<string, number>;
   error?: string;
@@ -101,10 +102,10 @@ export const pushOfficeSnapshot = async (): Promise<SyncResult> => {
     // بالاسم في `tasks_excluded` عشان محدش يشوف رقم ناقص من غير تفسير.
     const distinctIds = new Set(distinctOpenTasks.map((row) => String(row.id ?? "")));
     const excludedTasks = openTasks.filter((row) => !distinctIds.has(String(row.id ?? "")));
-    // التقسيم بيتحسب على نفس مجموعة `tasks_open` بالظبط، عشان مجموعه يساويها
-    // (مفيش صف بيتعدّ في حقل ومش في التاني: صفوف payload.test=true برّه الاتنين).
+    // التقسيم بيتحسب على المهام المتميزة (`tasks`)، مش على صفوف القاعدة،
+    // عشان مجموعه يساوي الرقم اللي بيتعرض للمالك.
     const byStatus: Record<string, number> = {};
-    for (const row of openTasks) {
+    for (const row of distinctOpenTasks) {
       const status = String(row.status ?? "") || "unknown";
       byStatus[status] = (byStatus[status] ?? 0) + 1;
     }
@@ -113,7 +114,10 @@ export const pushOfficeSnapshot = async (): Promise<SyncResult> => {
       source: "technolobia-office",
       at,
       agents_total: agents.length,
+      // tasks_open = صفوف القاعدة المفتوحة (الرقم التاني الصغير على الشاشة).
+      // tasks_distinct = المهام المفتوحة المتميزة (الرقم الكبير اللي المالك بيشوفه).
       tasks_open: openTasks.length,
+      tasks_distinct: distinctOpenTasks.length,
       tasks_by_status: byStatus,
       tasks_excluded: excludedTasks.map((row) => ({
         id: String(row.id ?? ""),
@@ -128,7 +132,7 @@ export const pushOfficeSnapshot = async (): Promise<SyncResult> => {
         task_agents_field: "وكلاء المهام الداخلية (agent-…) في حقل منفصل",
         tasks_field: "المهام المفتوحة بعد دمج تكرار العنوان+الوكيل+الحالة (tasks_distinct سابقًا)",
         tasks_excluded: "الصفوف المفتوحة اللي اتشالت من tasks لأن ليها نفس العنوان ونفس الوكيل ونفس الحالة — بتتبعت بالاسم والوقت هنا",
-        note: "الرقم المعروض للمالك هو tasks_open، وtasks_by_status مجموعه بيساويه بالظبط. أي دمج للاستخدام الداخلي فقط ومش بيتعرض كرقم تاني.",
+        note: "الرقم الكبير المعروض للمالك هو tasks_distinct، وتفكيكه tasks_by_status مجموعه بيساويه. صفوف القاعدة المفتوحة هي tasks_open وتتعرض سطر تاني صغير، مش مخفية.",
       },
       agents: agents.filter(isSeat).map((row) => ({
         code: String(row.agent_code ?? ""),
@@ -194,6 +198,7 @@ export const pushOfficeSnapshot = async (): Promise<SyncResult> => {
       at,
       counts,
       tasks_open: body.tasks_open,
+      tasks_distinct: body.tasks_distinct,
       tasks_excluded: body.tasks_excluded,
       tasks_by_status: body.tasks_by_status,
       engine_reply: reply,
