@@ -461,7 +461,8 @@ function createAccessGate(options) {
       const acceptsHtml = String(req.headers?.accept || "").includes("text/html");
       if (!auth.limited && acceptsHtml && !String(req.url || "/").startsWith("/api/")) {
         res.statusCode = 302;
-        res.setHeader("Location", "/login");
+        // Sign in with Google first; /login (studio code) stays as the fallback.
+        res.setHeader("Location", "/auth/login");
         res.end();
         return true;
       }
