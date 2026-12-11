@@ -4492,6 +4492,23 @@ export function OfficeScreen({
     // عشان العدد على الشاشة يطابق العدد في القاعدة بالحرف.
     return [...merged, ...remoteOfficeAgents];
   }, [officeAgents, officeDbAgents, remoteOfficeAgents, remoteOfficeEnabled]);
+  const officeSeatRoster = useMemo(() => {
+    if (!officeDbAgents) return null;
+    const localByCode = new Map<string, OfficeAgent>();
+    for (const local of officeAgents) {
+      const code = seatCodeOfSubtitle(local.subtitle);
+      if (code) localByCode.set(code, local);
+    }
+    const roster = officeDbAgents.seats.map((seat) => {
+      const code = seatCodeOfSubtitle(seat.subtitle);
+      const local = code ? localByCode.get(code) : undefined;
+      return local ? { ...local, task: local.task ?? seat.task } : seat;
+    });
+    return {
+      agents: roster,
+      registered: officeDbAgents.seats.length + officeDbAgents.internal,
+    };
+  }, [officeAgents, officeDbAgents]);
   const remoteOfficeVisible =
     remoteOfficeEnabled &&
     (remoteOfficeSourceKind === "presence_endpoint"
@@ -4959,6 +4976,7 @@ export function OfficeScreen({
             reloads its own room content from storageNamespace instead. */}
         <RetroOffice3D
           agents={allVisibleAgents}
+          rosterOverride={officeSeatRoster}
           storageNamespace={activeFloor.id}
           layoutPreset={activeFloor.kind === "lobby" ? "lobby" : "office"}
           officeCenterSignal={officeCameraCenterSignal}
