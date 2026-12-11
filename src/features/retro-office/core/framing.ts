@@ -130,8 +130,11 @@ export const fitDeskFrameToViewport = (
   const zoomForRoomHeight =
     (ROOM_SCREEN_HEIGHT * viewHeight) / Math.max(0.001, floorExtents.height);
   // Chips sit on the desk centres, so the margin has to clear half a chip on
-  // the outermost desk or the edge shaves it off.
-  const margin = Math.min(sideMarginPx, 4);
+  // the outermost desk or the edge shaves it off. The chip box is 24px wide
+  // (measured in the browser at 390px), so half a chip plus a little air is the
+  // real floor for the margin, whatever the caller asked for.
+  const chipHalfWidthPx = 12;
+  const margin = Math.max(sideMarginPx, chipHalfWidthPx + 4);
   const zoomForDeskWidth =
     (viewWidth - margin * 2) / Math.max(0.001, projectedWidth);
   const zoom = Math.min(
