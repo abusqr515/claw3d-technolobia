@@ -62,6 +62,17 @@ export function CameraAnimator({
   }, [camera]);
 
   useFrame(() => {
+    if (
+      typeof window !== "undefined" &&
+      window.location.search.includes("debugCam")
+    ) {
+      (window as unknown as { __officeCam?: unknown }).__officeCam = {
+        zoom: camera.zoom,
+        width: window.innerWidth,
+        height: window.innerHeight,
+        at: Date.now(),
+      };
+    }
     const preset = presetRef.current;
     const orbit = orbitRef.current;
     if (!preset || !orbit) return;
