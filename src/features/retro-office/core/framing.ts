@@ -89,9 +89,13 @@ export const fitDeskFrameToViewport = (
     Math.max(minZoom, usableWidth / Math.max(0.001, projectedWidth)),
   );
 
-  const focus =
-    centre ??
-    toWorld((frame.minX + frame.maxX) / 2, (frame.minY + frame.maxY) / 2);
+  // The desks decide both the zoom and the centre. Centring the whole room
+  // instead pushed the desks off to the left, because the east wing sits far to
+  // the east of them: the desks are what the owner opens the office to see.
+  const focus = toWorld(
+    (frame.minX + frame.maxX) / 2,
+    (frame.minY + frame.maxY) / 2,
+  );
 
   // verticalBias 0.5 centres the desks. A larger value pushes them lower on the
   // screen (useful when a header bar owns the top of the viewport).
