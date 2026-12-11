@@ -9,7 +9,7 @@
  * تاني ونتأكد إن اللي اتكتب هو اللي اتحفظ فعلًا.
  */
 
-import { OfficeDbError, readOfficeTableRows, updateAgentState } from "./office-db";
+import { OfficeDbError, officeDbBaseUrl, officeDbKey, readOfficeTableRows, updateAgentState } from "./office-db";
 
 export type AgentSyncRow = {
   code: string;
