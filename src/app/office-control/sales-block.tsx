@@ -34,22 +34,61 @@ type Sales = {
 };
 
 const TILES = [
-  { key: "orders_today", label: "طلبات النهاردة", hint: "طلبات حقيقية، بدون طلبات الفحص" },
-  { key: "collected_egp_today", label: "المتحصّل النهاردة", hint: "جنيه · مدفوع مؤكد استلامه" },
-  { key: "pending_orders", label: "طلبات معلّقة", hint: "طلبات حالتها لسه مفتوحة" },
-  { key: "orders_month", label: "طلبات الشهر", hint: "من أول الشهر لحد آخر تحديث" },
+  {
+    key: "orders_today",
+    label: "طلبات النهاردة",
+    hint: "طلبات حقيقية اتسجلت في يوم القاهرة، بدون طلبات الفحص",
+  },
+  {
+    key: "collected_egp_today",
+    label: "المتحصّل النهاردة",
+    hint: "مجموع المبالغ المؤكدة استلامها في يوم القاهرة، إجمالي واحد مش إيراد لكل طلب",
+  },
+  {
+    key: "pending_orders",
+    label: "طلبات معلّقة",
+    hint: "طلبات حقيقية حالتها الحالية مفتوحة في جدول طلبات الخدمات",
+  },
+  {
+    key: "orders_month",
+    label: "طلبات الشهر",
+    hint: "طلبات حقيقية من أول الشهر لحد آخر قراءة، بدون طلبات الفحص",
+  },
 ] as const;
+
+// كل نص بيتعرض على الشاشة عربي بالكامل: مفيش لاتيني، ومفيش رابط، ومفيش كود.
+// نصوص المصدر (definition / reason) مش بتتعرض زي ما هي، عشان أي كلمة إنجليزية
+// جوه الملف المنشور ما توصلش للشاشة. الأرقام بس هي اللي بتيجي من المصدر.
+const noLatin = (text: string): string =>
+  text
+    .replace(/https?:\/\/\S+/g, "")
+    .replace(/[A-Za-z][A-Za-z0-9._/:-]*/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+
+const AR_REASON: Record<string, string> = {
+  no_source: "مفيش مصدر طلبات موصول بالمكتب، فمفيش رقم حقيقي أعرضه",
+  table_missing: "جدول الطلبات مش موجود في قاعدة المقر",
+  stale: "آخر قراءة قديمة، ومش هعرض رقم قديم كأنه حالي",
+  timeout: "المصدر مقدرش يرد في الوقت المحدد",
+  network_error: "الشبكة مقطوعة والمصدر مش متاح",
+  unauthorized: "محتاج تسجيل دخول عشان الأرقام تبان",
+};
+
+const arReason = (code: string | null | undefined): string | null => {
+  if (!code) return null;
+  return AR_REASON[code] ?? "مش متاح";
+};
 
 // السبب بيتكتب مرة واحدة للبلوك كله: أربع خانات كل واحدة فيها نفس السبب
 // = ضجيج، والقارئ بيقرا أول واحدة ويطنّش الباقي.
 const blockReason = (sales: Sales | null, failed: string): string | null => {
-  if (failed) return failed;
+  if (failed) return arReason(failed === "http_401" ? "unauthorized" : failed);
   if (!sales) return null;
-  if (sales.reason) return sales.reason;
   const metrics = [sales.orders_today, sales.collected_egp_today, sales.pending_orders, sales.orders_month];
-  const first = metrics.find((m) => m && !m.measured && (m.reason || m.reason_code));
-  if (!first) return null;
-  return first.reason ?? first.reason_code;
+  const first = metrics.find((m) => m && !m.measured && m.reason_code);
+  if (!first) return sales.numbers_available ? null : "مفيش رقم مقيس أقدر أعرضه";
+  return arReason(first.reason_code);
 };
 
 export function SalesBlock() {
@@ -95,7 +134,9 @@ export function SalesBlock() {
         {TILES.map((tile) => {
           const metric = sales ? sales[tile.key] : null;
           const measured = Boolean(metric?.measured) && metric?.value !== null && metric?.value !== undefined;
-          const shown = measured ? `${ar(metric!.value as number)}${metric!.unit ? ` ${metric!.unit === "EGP" ? "ج.م" : metric!.unit}` : ""}` : "مش متاح";
+          const shown = measured
+            ? `${ar(metric!.value as number)}${tile.key === "collected_egp_today" ? " ج.م" : ""}`
+            : "مش متاح";
           return (
             <div key={tile.key} className="hud-tile">
               <p className="text-[10px] text-[#5f8db5]">{tile.label}</p>
@@ -105,7 +146,7 @@ export function SalesBlock() {
               >
                 {shown}
               </p>
-              <p className="mt-1 text-[9px] leading-4 text-[#3f6d92]">{metric?.definition ?? tile.hint}</p>
+              <p className="mt-1 text-[9px] leading-4 text-[#3f6d92]">{noLatin(tile.hint)}</p>
             </div>
           );
         })}
@@ -113,8 +154,8 @@ export function SalesBlock() {
 
       {reason ? (
         <p className="hud-panel mt-2 px-2 py-1 text-[10px] leading-5 text-[#f7c25a]">
-          الأرقام مش متاحة — {reason}
-          {stamp ? <span className="text-[#8fb4cc]"> · آخر محاولة {stamp}</span> : null}
+          الأرقام مش متاحة — {noLatin(reason)}
+
         </p>
       ) : null}
     </section>
