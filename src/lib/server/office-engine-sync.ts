@@ -23,7 +23,7 @@ export type SyncResult = {
   at: string;
   counts: { agents: number; tasks: number; approvals: number; task_agents?: number };
   tasks_open?: number;
-  tasks_excluded?: Array<{ id: string; title: string; status: string; agent_code: string }>;
+  tasks_excluded?: Array<{ id: string; title: string; status: string; agent_code: string; created_at?: string | null }>;
   tasks_by_status?: Record<string, number>;
   error?: string;
   engine_reply?: string;
@@ -80,20 +80,31 @@ export const pushOfficeSnapshot = async (): Promise<SyncResult> => {
     // التقسيم مقصود ومكتوب، مش فلتر صامت:
     // - `agents` = أصحاب الكراسي (W/E) لأن المشهد بيرسم كرسي لكل واحد فيهم.
     // - `task_agents` = وكلاء المهام الداخليين (أكواد agent-…) في حقل منفصل.
-    // - `tasks` = المهام المفتوحة بعد دمج تكرار (نفس العنوان + نفس الوكيل).
+    // - `tasks` = المهام المفتوحة بعد دمج تكرار (نفس العنوان + نفس الوكيل + نفس الحالة).
     // والأرقام الحقيقية الكاملة بتتبعت معاها في `agents_total` و`tasks_open`
     // و`tasks_distinct` عشان مفيش رقمين لنفس الحقيقة.
+    // مفتاح الدمج: العنوان + الوكيل + الحالة.
+    // الحالة جزء من المفتاح مقصودة: من غيرها صف Waiting_Approval بيتلمّ في صف
+    // Ready بنفس العنوان ويختفي من `tasks`، والمالك بيشوف الحالة ناقصة.
+    const dedupeKey = (row: Record<string, unknown>) =>
+      [
+        String(row.title ?? "").trim(),
+        String(row.agent_code ?? "").toUpperCase(),
+        String(row.status ?? ""),
+      ].join("::");
     const distinctOpenTasks = openTasks.filter((row, index, all) => {
-      const key = `${String(row.title ?? "").trim()}::${String(row.agent_code ?? "").toUpperCase()}`;
-      return all.findIndex((other) => `${String(other.title ?? "").trim()}::${String(other.agent_code ?? "").toUpperCase()}` === key) === index;
+      const key = dedupeKey(row);
+      return all.findIndex((other) => dedupeKey(other) === key) === index;
     });
 
     // الصفوف اللي مش بتتبعت في `tasks` (تكرار نفس العنوان+الوكيل): بتتبعت
     // بالاسم في `tasks_excluded` عشان محدش يشوف رقم ناقص من غير تفسير.
     const distinctIds = new Set(distinctOpenTasks.map((row) => String(row.id ?? "")));
     const excludedTasks = openTasks.filter((row) => !distinctIds.has(String(row.id ?? "")));
+    // التقسيم بيتحسب على نفس مجموعة `tasks_open` بالظبط، عشان مجموعه يساويها
+    // (مفيش صف بيتعدّ في حقل ومش في التاني: صفوف payload.test=true برّه الاتنين).
     const byStatus: Record<string, number> = {};
-    for (const row of tasks) {
+    for (const row of openTasks) {
       const status = String(row.status ?? "") || "unknown";
       byStatus[status] = (byStatus[status] ?? 0) + 1;
     }
@@ -109,13 +120,14 @@ export const pushOfficeSnapshot = async (): Promise<SyncResult> => {
         title: String(row.title ?? ""),
         status: String(row.status ?? ""),
         agent_code: String(row.agent_code ?? ""),
+        created_at: row.created_at ?? null,
       })),
       selection: {
         agents_field: "أصحاب الكراسي فقط (W01–W06, H01, E01–E08) لأن المشهد بيرسم كرسي لكل صف",
         task_agents_field: "وكلاء المهام الداخلية (agent-…) في حقل منفصل",
-        tasks_field: "المهام المفتوحة بعد دمج تكرار العنوان+الوكيل (tasks_distinct سابقًا)",
-        tasks_excluded: "الصفوف المفتوحة اللي اتشالت من tasks لأن ليها نفس العنوان ونفس الوكيل — بتتبعت بالاسم هنا",
-        note: "الرقم المعروض للمالك هو tasks_open. أي دمج بتكرار العنوان+الوكيل للاستخدام الداخلي فقط، ومش بيتعرض كرقم تاني.",
+        tasks_field: "المهام المفتوحة بعد دمج تكرار العنوان+الوكيل+الحالة (tasks_distinct سابقًا)",
+        tasks_excluded: "الصفوف المفتوحة اللي اتشالت من tasks لأن ليها نفس العنوان ونفس الوكيل ونفس الحالة — بتتبعت بالاسم والوقت هنا",
+        note: "الرقم المعروض للمالك هو tasks_open، وtasks_by_status مجموعه بيساويه بالظبط. أي دمج للاستخدام الداخلي فقط ومش بيتعرض كرقم تاني.",
       },
       agents: agents.filter(isSeat).map((row) => ({
         code: String(row.agent_code ?? ""),
