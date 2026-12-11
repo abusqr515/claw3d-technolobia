@@ -9,7 +9,7 @@ const ENGINE = (process.env.ENGINE_URL || "https://technolobia-engine.2ldolar7.w
 const WAIT_SECONDS = 25;
 // مفتاح المنسق: بيتحط في كل طلب للمحرك، وقيمته من البيئة بس.
 const COORD_KEY = String(process.env.OFFICE_COORD_KEY || "").trim();
-const engineHeaders = (extra) => ({ ...(extra || {}), ...(COORD_KEY ? { "x-coord-key": COORD_KEY } : {}) });
+const engineHeaders = (extra) => ({ ...(extra || {}), ...(COORD_KEY ? { "x-coord-key": COORD_KEY } : {}) }));
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
