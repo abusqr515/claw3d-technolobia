@@ -248,7 +248,14 @@ export default function OfficeControlPage() {
   const router = useRouter();
 
   // البريف المقيس: مصدر أرقام الكروت الأربعة. مفيش رقم من لقطة الإنجن ولا من عدّ محلي.
-  const [brief, setBrief] = useState<{ crew: number; working: number; waiting: number; open: number } | null>(null);
+  const [brief, setBrief] = useState<{
+    crew: number;
+    working: number;
+    waiting: number;
+    open: number;
+    openRows: number;
+    byStatus: Record<string, number>;
+  } | null>(null);
   useEffect(() => {
     let alive = true;
     const pull = async () => {
@@ -260,6 +267,8 @@ export default function OfficeControlPage() {
           agents_working?: { value?: number | null };
           pending_approvals?: { value?: number | null };
           open_tasks?: { value?: number | null };
+          open_task_rows_total?: { value?: number | null };
+          open_tasks_by_status?: Record<string, number>;
         };
         if (!alive) return;
         setBrief({
@@ -267,6 +276,8 @@ export default function OfficeControlPage() {
           working: Number(data.agents_working?.value ?? 0),
           waiting: Number(data.pending_approvals?.value ?? 0),
           open: Number(data.open_tasks?.value ?? 0),
+          openRows: Number(data.open_task_rows_total?.value ?? 0),
+          byStatus: data.open_tasks_by_status ?? {},
         });
       } catch {
         /* سايبين «—» زي ما هي لحد ما البريف يرجع */
@@ -480,6 +491,10 @@ export default function OfficeControlPage() {
   const waiting = brief ? brief.waiting : null;
   const opened = brief ? brief.open : null;
   const crew = brief ? brief.crew : null;
+  // الرقم الكبير = المهام المفتوحة المتميزة. تحته صفوف القاعدة قبل الدمج
+  // (مش مخفية)، وتحتها التفكيك بالحالة.
+  const openRowCount = brief ? brief.openRows : null;
+  const openByStatus = brief ? brief.byStatus : {};
 
   return (
     <main dir="rtl" className="hud-root mx-auto h-[100dvh] w-full max-w-[520px] overflow-y-auto overflow-x-hidden px-3 pb-24">
@@ -515,17 +530,27 @@ export default function OfficeControlPage() {
       />
 
       <section className="relative z-10 mt-4 grid grid-cols-2 gap-2">
-        {[
-          { label: "في المكتب", value: crew, tone: "#9fd4ff" },
-          { label: "شغال دلوقتي", value: running, tone: "#5cf2b0" },
-          { label: "مستني موافقة", value: waiting, tone: "#f7c25a" },
-          { label: "مهمة مفتوحة", value: opened, tone: "#c9a6f0" },
-        ].map((tile) => (
+        {(
+          [
+            { label: "في المكتب", value: crew, tone: "#9fd4ff" },
+            { label: "شغال دلوقتي", value: running, tone: "#5cf2b0" },
+            { label: "مستني موافقة", value: waiting, tone: "#f7c25a" },
+            {
+              label: "مهمة مفتوحة",
+              value: opened,
+              tone: "#c9a6f0",
+              sub: openRowCount === null ? null : `${ar(openRowCount)} صف في القاعدة`,
+              sub2: `${ar(openByStatus.Ready ?? 0)} جاهزة · ${ar(openByStatus.In_Progress ?? 0)} شغّالة · ${ar(openByStatus.Waiting_Approval ?? 0)} موافقة`,
+            },
+          ] as { label: string; value: number | null; tone: string; sub?: string | null; sub2?: string }[]
+        ).map((tile) => (
           <div key={tile.label} className="hud-tile">
             <p className="text-[10px] text-[#5f8db5]">{tile.label}</p>
             <p className="hud-figure text-[22px] font-bold tabular-nums" style={{ color: tile.tone }}>
               {tile.value === null ? "—" : ar(tile.value)}
             </p>
+            {tile.sub ? <p className="text-[9px] leading-tight text-[#4f7fa8]">{tile.sub}</p> : null}
+            {tile.sub2 ? <p className="text-[9px] leading-tight text-[#3f6b8f]">{tile.sub2}</p> : null}
           </div>
         ))}
       </section>
