@@ -1,0 +1,107 @@
+import {
+  DISTRICT_CAMERA_POSITION,
+  DISTRICT_CAMERA_TARGET,
+} from "@/features/retro-office/core/district";
+import { toWorld } from "@/features/retro-office/core/geometry";
+
+export type DeskFrame = {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+};
+
+type Vec3 = [number, number, number];
+
+const CAMERA_OFFSET: Vec3 = [
+  DISTRICT_CAMERA_POSITION[0] - DISTRICT_CAMERA_TARGET[0],
+  DISTRICT_CAMERA_POSITION[1] - DISTRICT_CAMERA_TARGET[1],
+  DISTRICT_CAMERA_POSITION[2] - DISTRICT_CAMERA_TARGET[2],
+];
+
+const normalize = (value: Vec3): Vec3 => {
+  const length = Math.hypot(value[0], value[1], value[2]) || 1;
+  return [value[0] / length, value[1] / length, value[2] / length];
+};
+
+const cross = (a: Vec3, b: Vec3): Vec3 => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+
+const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+// The office camera keeps one fixed orientation: it always sits at the same
+// offset from whatever it looks at. That offset is the only thing the screen
+// projection depends on, so the axes below are constant and can be derived once.
+const FORWARD = normalize([-CAMERA_OFFSET[0], -CAMERA_OFFSET[1], -CAMERA_OFFSET[2]]);
+const RIGHT = normalize(cross(FORWARD, [0, 1, 0]));
+const UP = cross(RIGHT, FORWARD);
+
+export const deskFrameCorners = (frame: DeskFrame): Vec3[] => [
+  toWorld(frame.minX, frame.minY),
+  toWorld(frame.maxX, frame.minY),
+  toWorld(frame.minX, frame.maxY),
+  toWorld(frame.maxX, frame.maxY),
+];
+
+const projectedExtents = (points: Vec3[]) => {
+  const rights = points.map((point) => dot(point, RIGHT));
+  const ups = points.map((point) => dot(point, UP));
+  return {
+    width: Math.max(...rights) - Math.min(...rights),
+    height: Math.max(...ups) - Math.min(...ups),
+  };
+};
+
+/**
+ * Frame the desks across the viewport width.
+ *
+ * The zoom comes from the desks' own projected width, never from a hand-tuned
+ * number, so the eight desks stay inside the frame on any phone width. The
+ * camera target is the centre of those same desks.
+ */
+export const fitDeskFrameToViewport = (
+  frame: DeskFrame,
+  {
+    width,
+    height,
+    sideMarginPx,
+    verticalBias = 0.5,
+    minZoom = 10,
+    maxZoom = 60,
+  }: {
+    width: number;
+    height: number;
+    sideMarginPx: number;
+    verticalBias?: number;
+    minZoom?: number;
+    maxZoom?: number;
+  },
+): { target: Vec3; zoom: number } => {
+  const { width: projectedWidth } = projectedExtents(deskFrameCorners(frame));
+  const usableWidth = Math.max(1, width - sideMarginPx * 2);
+  const zoom = Math.min(
+    maxZoom,
+    Math.max(minZoom, usableWidth / Math.max(0.001, projectedWidth)),
+  );
+
+  const centre = toWorld(
+    (frame.minX + frame.maxX) / 2,
+    (frame.minY + frame.maxY) / 2,
+  );
+
+  // verticalBias 0.5 centres the desks. A larger value pushes them lower on the
+  // screen (useful when a header bar owns the top of the viewport).
+  const shift = ((0.5 - verticalBias) * height) / zoom;
+
+  return {
+    target: [
+      centre[0] + UP[0] * shift,
+      centre[1] + UP[1] * shift,
+      centre[2] + UP[2] * shift,
+    ],
+    zoom,
+  };
+};
