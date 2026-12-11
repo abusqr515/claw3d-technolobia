@@ -85,15 +85,33 @@ export const pushOfficeSnapshot = async (): Promise<SyncResult> => {
       return all.findIndex((other) => `${String(other.title ?? "").trim()}::${String(other.agent_code ?? "").toUpperCase()}` === key) === index;
     });
 
+    // الصفوف اللي مش بتتبعت في `tasks` (تكرار نفس العنوان+الوكيل): بتتبعت
+    // بالاسم في `tasks_excluded` عشان محدش يشوف رقم ناقص من غير تفسير.
+    const distinctIds = new Set(distinctOpenTasks.map((row) => String(row.id ?? "")));
+    const excludedTasks = openTasks.filter((row) => !distinctIds.has(String(row.id ?? "")));
+    const byStatus: Record<string, number> = {};
+    for (const row of tasks) {
+      const status = String(row.status ?? "") || "unknown";
+      byStatus[status] = (byStatus[status] ?? 0) + 1;
+    }
+
     const body = {
       source: "technolobia-office",
       at,
       agents_total: agents.length,
       tasks_open: openTasks.length,
+      tasks_by_status: byStatus,
+      tasks_excluded: excludedTasks.map((row) => ({
+        id: String(row.id ?? ""),
+        title: String(row.title ?? ""),
+        status: String(row.status ?? ""),
+        agent_code: String(row.agent_code ?? ""),
+      })),
       selection: {
         agents_field: "أصحاب الكراسي فقط (W01–W06, H01, E01–E08) لأن المشهد بيرسم كرسي لكل صف",
         task_agents_field: "وكلاء المهام الداخلية (agent-…) في حقل منفصل",
-        tasks_field: "المهام المفتوحة: كل صف مفتوح في office_tasks بدون دمج",
+        tasks_field: "المهام المفتوحة بعد دمج تكرار العنوان+الوكيل (tasks_distinct سابقًا)",
+        tasks_excluded: "الصفوف المفتوحة اللي اتشالت من tasks لأن ليها نفس العنوان ونفس الوكيل — بتتبعت بالاسم هنا",
         note: "الرقم المعروض للمالك هو tasks_open. أي دمج بتكرار العنوان+الوكيل للاستخدام الداخلي فقط، ومش بيتعرض كرقم تاني.",
       },
       agents: agents.filter(isSeat).map((row) => ({
