@@ -161,7 +161,12 @@ const TOOLS = [
   },
   {
     name: "read_agents",
-    description: "يقرأ مين شغال دلوقتي وحالته ومهمته من قاعدة المكتب.",
+    description: "يقرأ مين شغال دلوقتي وحالته ومهمته من قاعدة المكتب، محسوبة من المهام الحقيقية.",
+  },
+  {
+    name: "read_brief",
+    description:
+      "البريف المقيس: أعداد وأسماء وصفوف من قاعدة المكتب في نفس اللحظة (وكلاء بحالاتهم ومهامهم الحالية، مهام مفتوحة بعناوينها، موافقات معلّقة). لازم تناديها قبل أي رقم تقوله للمالك.",
   },
   {
     name: "ask_engine",
@@ -203,6 +208,8 @@ const buildSystem = (snapshot: string, memory: MemoryTurn[] = []): string =>
     "بعد نتيجة الأداة رد بجواب الأداة نفسه في جملة واحدة قصيرة، من غير أي زيادة أو شرح أو حروف جر مضافة. مثال: «اتوزعت مهمة مراجعة تقرير اليوم على انستنكت.»",
     "لو الأداة رجّعت خطأ، قول سطر الخطأ زي ما هو في جملة واحدة.",
     "ممنوع تقول إنك مش عندك معلومات أو مش قادر توصل. عندك بيانات وأدوات، استخدمها.",
+    "أي رقم تقوله للمالك لازم يكون جاي من نتيجة read_brief في نفس الدور. لو الرقم مش مقيس فيها، قول «مش متاح» واذكر السبب اللي فيها — ممنوع تخمّن رقم.",
+    "«مين شغال؟» و«إيه اللي واقف؟» إجابتهم من read_brief: الشغال هو اللي له مهمة In_Progress، والمستني هو اللي له Waiting_Approval، والطابور Ready مش «واقف».",
     "أي رسالة خارجية لازم يكون ليها صف Pending في approval_requests بالنص والمستلم قبل أي ظهور على الشاشة. ممنوع تقول إن فيه رسالة مستنية موافقة من غير الصف ده.",
     "نفّذ الأمر فورًا من غير ما تطلب موافقة على أي خطوة داخلية. الحالات الوحيدة اللي تستأذن فيها المالك: فلوس، حذف أصل شغّال في الإنتاج، أو التزام قانوني.",
     snapshot ? "بيانات المكتب دلوقتي:\n" + snapshot : "بيانات المكتب لسه ما وصلتش، استخدم الأدوات.",
@@ -222,7 +229,26 @@ const buildSnapshot = (state: unknown, needs: unknown, inbox: unknown = {}): str
   const tasks = ((state as { tasks?: Record<string, unknown>[] }).tasks ?? []) as Record<string, unknown>[];
   const rows = ((needs as { rows?: Record<string, unknown>[] }).rows ?? []) as Record<string, unknown>[];
   const openTasks = tasks.filter((row) => !["Done", "Failed", "Canceled"].includes(String(row.status ?? "")));
-  const running = agents.filter((row) => /running|active|شغال/i.test(String(row.status ?? "")));
+  // الحالة الحقيقية محسوبة من المهام: الشغال له In_Progress، والمستني له Waiting_Approval.
+  const liveByAgent = new Map<string, { working: string[]; waiting: number }>();
+  for (const task of tasks) {
+    const code = String(task.agent_code ?? "").trim();
+    if (!code) continue;
+    const bucket = liveByAgent.get(code) ?? { working: [], waiting: 0 };
+    const status = String(task.status ?? "");
+    if (status === "In_Progress") bucket.working.push(clean(task.title));
+    if (status === "Waiting_Approval") bucket.waiting += 1;
+    liveByAgent.set(code, bucket);
+  }
+  const running = agents.filter((row) => {
+    const code = String(row.agent_code ?? row.agent_key ?? "").trim();
+    return (liveByAgent.get(code)?.working.length ?? 0) > 0;
+  });
+  const waitingOnApproval = agents.filter((row) => {
+    const code = String(row.agent_code ?? row.agent_key ?? "").trim();
+    const bucket = liveByAgent.get(code);
+    return (bucket?.working.length ?? 0) === 0 && (bucket?.waiting ?? 0) > 0;
+  });
   const parts: string[] = [];
   parts.push(`الوكلاء: ${arNum(agents.length)} · المهام المفتوحة: ${arNum(openTasks.length)} · طلبات موافقة معلّقة: ${arNum(rows.length)}`);
   const runningList = running
@@ -230,6 +256,19 @@ const buildSnapshot = (state: unknown, needs: unknown, inbox: unknown = {}): str
     .map((row) => `${clean(row.name_ar ?? row.name)}${clean(row.current_task) ? " — " + clean(row.current_task) : ""}`)
     .filter((item) => item.trim().length > 0);
   if (runningList.length) parts.push("شغالين دلوقتي: " + runningList.join("، "));
+  const waitingList = waitingOnApproval
+    .slice(0, 4)
+    .map((row) => clean(row.name_ar ?? row.name))
+    .filter((item) => item.length > 0);
+  if (waitingList.length) parts.push("مستنيين موافقة: " + waitingList.join("، "));
+  const openTitles = openTasks
+    .filter((row) => String(row.status ?? "") !== "Ready")
+    .slice(0, 8)
+    .map((row) => clean(row.title))
+    .filter((item) => item.length > 0);
+  if (openTitles.length) parts.push("مهام شغالة أو مستنية: " + openTitles.join(" | "));
+  const queueCount = openTasks.filter((row) => String(row.status ?? "") === "Ready").length;
+  if (queueCount > 0) parts.push(`في الطابور (Ready): ${arNum(queueCount)} مهمة`);
   const agentNames = agents
     .map((row) => clean(row.name_ar ?? row.name))
     .filter((item) => item.length > 0)
@@ -486,24 +525,40 @@ export function VoiceBar({ onAction, onGo }: { onAction: () => void; onGo: (page
             .trim();
         return `اتوزعت مهمة ${title} على ${tidy(shown)}.`;
       }
-      if (name === "read_agents") {
-        const res = await fetch("/api/office/state", { cache: "no-store" });
-        if (!res.ok) return "قراءة الوكلاء فشلت.";
-        const data = (await res.json()) as { agents?: Record<string, unknown>[] };
-        const rows = data.agents ?? [];
-        let running = 0;
-        let waiting = 0;
-        const names: string[] = [];
-        for (const row of rows) {
-          const value = String(row.status ?? row.state ?? "").toLowerCase();
-          const label = clean(row.name_ar ?? row.name);
-          if (value.includes("progress") || value.includes("running") || value.includes("active")) {
-            running += 1;
-            if (label) names.push(label);
-          } else if (value.includes("waiting") || value.includes("approval") || value.includes("pending")) waiting += 1;
+      if (name === "read_agents" || name === "read_brief") {
+        // البريف المقيس: الأرقام والحالات محسوبة من المهام الحقيقية في نفس اللحظة.
+        const res = await fetch("/api/office/brief", { cache: "no-store" });
+        if (!res.ok) return `قراءة البريف فشلت (${res.status}).`;
+        const brief = (await res.json()) as {
+          agents?: Array<{ code?: string; name?: string; status?: string; current_task?: string | null }>;
+          open_task_rows?: Array<{ title?: string; status?: string; agent_code?: string }>;
+          pending_approval_rows?: Array<{ summary?: string; agent_code?: string }>;
+          orders_today?: { value: number | null; measured: boolean; reason: string | null };
+        };
+        const agents = brief.agents ?? [];
+        const working = agents.filter((row) => String(row.status ?? "").toLowerCase() === "working");
+        const waitingAgents = agents.filter((row) => String(row.status ?? "").toLowerCase() === "waiting");
+        const workingNames = working.map((row) => clean(row.name ?? row.code)).filter(Boolean).slice(0, 6);
+        const waitingNames = waitingAgents.map((row) => clean(row.name ?? row.code)).filter(Boolean).slice(0, 4);
+        const openRows = brief.open_task_rows ?? [];
+        const inProgress = openRows.filter((row) => String(row.status ?? "") === "In_Progress");
+        const waitingRows = openRows.filter((row) => String(row.status ?? "") === "Waiting_Approval");
+        const queue = openRows.filter((row) => String(row.status ?? "") === "Ready");
+        const tasksLine = `شغال على ${arNum(inProgress.length)} مهمة${workingNames.length ? ` (${workingNames.join("، ")})` : ""}، ومستني موافقة على ${arNum(waitingRows.length)}، وفي الطابور ${arNum(queue.length)}.`;
+        if (name === "read_agents") {
+          const idle = agents.length - working.length - waitingAgents.length;
+          return `${arNum(working.length)} شغال دلوقتي${workingNames.length ? `: ${workingNames.join("، ")}` : ""}، و${arNum(waitingAgents.length)} مستني موافقة${waitingNames.length ? ` (${waitingNames.join("، ")})` : ""}، و${arNum(idle)} خامل.`;
         }
-        const list = names.slice(0, 4).join("، ");
-        return `${arNum(running)} شغال دلوقتي${list ? `: ${list}` : ""}، و${arNum(waiting)} مستني موافقة.`;
+        const topTitles = inProgress
+          .concat(waitingRows)
+          .slice(0, 6)
+          .map((row) => clean(row.title))
+          .filter(Boolean);
+        const orders = brief.orders_today;
+        const ordersLine = orders?.measured
+          ? `طلبات النهاردة: ${arNum(orders.value ?? 0)}.`
+          : `طلبات النهاردة مش متاحة (${orders?.reason ?? "مش مقيس"}).`;
+        return `${arNum(agents.length)} وكيل. ${tasksLine}${topTitles.length ? ` أول المهام: ${topTitles.join(" | ")}.` : ""} ${ordersLine}`;
       }
       if (name === "ask_coordinator") {
         const question = clean(args.question);
