@@ -2971,6 +2971,29 @@ export function RetroOffice3D({
   );
   const [githubImmersiveReady, setGithubImmersiveReady] = useState(false);
   const [qaImmersiveReady, setQaImmersiveReady] = useState(false);
+  // The Canvas camera prop is only read when the canvas is created, so a viewport
+  // change (phone rotation, window resize) has to push the freshly fitted overview
+  // preset to the camera animator; otherwise the zoom stays at the old size and the
+  // floor runs off the edge on a 390px screen.
+  useEffect(() => {
+    if (
+      followAgentId ||
+      monitorAgentId ||
+      activeAtmUid ||
+      activeGithubTerminalUid ||
+      activeQaTerminalUid
+    ) {
+      return;
+    }
+    cameraPresetRef.current = overviewPreset;
+  }, [
+    activeAtmUid,
+    activeGithubTerminalUid,
+    activeQaTerminalUid,
+    followAgentId,
+    monitorAgentId,
+    overviewPreset,
+  ]);
 
   useEffect(() => {
     markAtmMigrationApplied(storageNamespace);
