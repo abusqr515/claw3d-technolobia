@@ -1167,7 +1167,8 @@ export function OfficeScreen({
         if (!res.ok) return;
         const data: { available?: boolean; agents?: OfficeStateAgentRow[] } = await res.json();
         if (cancelled || !data?.available || !Array.isArray(data.agents) || data.agents.length === 0) return;
-        const seats = data.agents.filter((row) => OFFICE_SEAT_CODES.has(seatCodeOfRow(row)));
+        const rows = data.agents;
+        const seats = rows.filter((row) => OFFICE_SEAT_CODES.has(seatCodeOfRow(row)));
         const fresh = seats.map(mapSeatRowToOffice);
         const freshCodes = new Set(fresh.map((seat) => seatCodeOfSubtitle(seat.subtitle)));
         setOfficeDbAgents((prev) => {
@@ -1178,7 +1179,7 @@ export function OfficeScreen({
             .map((seat) => ({ ...seat, task: "بلا صف" }));
           return {
             seats: [...fresh, ...kept],
-            internal: Math.max(data.agents.length - seats.length, 0),
+            internal: Math.max(rows.length - seats.length, 0),
           };
         });
       } catch {
@@ -3000,8 +3001,7 @@ export function OfficeScreen({
       if (debugEnabled) {
         console.info("[office-debug] Gateway event.", {
           event: event.event,
-          seq: event.seq,
-          payload:
+          seq: event.seq,          payload:
             typeof event.payload === "object" && event.payload !== null
               ? JSON.stringify(event.payload).slice(0, 220)
               : (event.payload ?? null),
