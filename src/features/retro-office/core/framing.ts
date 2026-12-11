@@ -139,7 +139,9 @@ export const fitDeskFrameToViewport = (
   // that seat sits just outside the desk frame on the west side. Measured at
   // 390px: the plate's left edge landed 63px left of the frame's left edge.
   // The width fit has to pay for that overhang or the plate runs off screen.
-  const PLATE_OVERHANG_PX = 63;
+  // The plate also needs the same breathing room as everything else, so the
+  // budget below is the overhang plus one margin.
+  const PLATE_OVERHANG_PX = 63 + 16;
   const zoomForDeskWidth =
     (viewWidth - margin * 2 - PLATE_OVERHANG_PX) /
     Math.max(0.001, projectedWidth);
