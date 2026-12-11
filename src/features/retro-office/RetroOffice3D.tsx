@@ -432,37 +432,161 @@ function CameraRig({ target }: { target: [number, number, number] }) {
 
 
 /** A readable name plate over every occupied desk: the employee's name and code, never a product name. */
+type PlateAgent = {
+  id: string;
+  name: string;
+  subtitle?: string | null;
+  status?: "working" | "idle" | "error";
+  task?: string | null;
+};
+
+const PLATE_STATE_TEXT: Record<string, string> = {
+  working: "شغال",
+  idle: "فاضي",
+  error: "خطأ",
+};
+
+const PLATE_STATE_CLASS: Record<string, string> = {
+  working: "text-emerald-300",
+  idle: "text-slate-300",
+  error: "text-red-300",
+};
+
+/** آخر مهمة على اللافتة: سطر واحد قصير، مقطوع عند ٢٦ حرف. */
+const plateTaskText = (value: string | null | undefined): string => {
+  const text = (value ?? "").replace(/\s+/g, " ").trim();
+  if (!text) return "";
+  return text.length > 26 ? `${text.slice(0, 26)}…` : text;
+};
+
 const DeskNamePlates = memo(function DeskNamePlates({
   deskItems,
   agents,
   assignedDeskIndexByAgentId,
 }: {
   deskItems: FurnitureItem[];
-  agents: { id: string; name: string; subtitle?: string | null }[];
+  agents: PlateAgent[];
   assignedDeskIndexByAgentId: Record<string, number>;
 }) {
+  const plateNodesRef = useRef<Map<string, HTMLDivElement>>(new Map());
+  const plateShiftsRef = useRef<Map<string, number>>(new Map());
   const plates = useMemo(() => {
-    const out: { key: string; x: number; z: number; name: string; code: string }[] = [];
+    const out: {
+      key: string;
+      x: number;
+      z: number;
+      name: string;
+      code: string;
+      state: string;
+      stateText: string;
+      task: string;
+    }[] = [];
     for (const agent of agents) {
       const index = assignedDeskIndexByAgentId[agent.id];
       const item = typeof index === "number" ? deskItems[index] : undefined;
       if (!item) continue;
       const [wx, , wz] = toWorld(item.x + 50, item.y + 28);
       const code = (agent.subtitle ?? "").split("·")[0]?.trim() ?? "";
-      out.push({ key: agent.id, x: wx, z: wz, name: agent.name, code: /^E\d+$/.test(code) ? code : "" });
+      const state = agent.status ?? "idle";
+      out.push({
+        key: agent.id,
+        x: wx,
+        z: wz,
+        name: agent.name,
+        code: /^E\d+$/.test(code) ? code : "",
+        state,
+        stateText: PLATE_STATE_TEXT[state] ?? "فاضي",
+        task: plateTaskText(agent.task),
+      });
     }
     return out;
   }, [agents, assignedDeskIndexByAgentId, deskItems]);
+
+  // اللافتات بتتراكب على الشاشة الصغيرة: كل لافتة بتتحرك لتحت لحد ما تبقى
+  // منفصلة عن اللي قبلها. مفيش لافتة بتختفي — بس بتتحرك.
+  useEffect(() => {
+    let frame = 0;
+    let lastPass = 0;
+    const pass = (now: number) => {
+      frame = requestAnimationFrame(pass);
+      if (now - lastPass < 120) return;
+      lastPass = now;
+      const nodes: {
+        key: string;
+        el: HTMLDivElement;
+        top: number;
+        bottom: number;
+        left: number;
+        right: number;
+      }[] = [];
+      plateNodesRef.current.forEach((el, key) => {
+        if (!el.isConnected) return;
+        const rect = el.getBoundingClientRect();
+        if (!rect.width && !rect.height) return;
+        const shift = plateShiftsRef.current.get(key) ?? 0;
+        nodes.push({
+          key,
+          el,
+          top: rect.top - shift,
+          bottom: rect.bottom - shift,
+          left: rect.left,
+          right: rect.right,
+        });
+      });
+      if (nodes.length < 2) return;
+      nodes.sort((a, b) => a.top - b.top || a.left - b.left);
+      const placed: { top: number; bottom: number; left: number; right: number }[] = [];
+      for (const node of nodes) {
+        let top = node.top;
+        let bottom = node.bottom;
+        for (let guard = 0; guard < 16; guard += 1) {
+          const hit = placed.find(
+            (box) => node.left < box.right && node.right > box.left && top < box.bottom && bottom > box.top,
+          );
+          if (!hit) break;
+          const delta = hit.bottom + 4 - top;
+          if (delta <= 0) break;
+          top += delta;
+          bottom += delta;
+        }
+        const shift = Math.round(top - node.top);
+        if (shift !== (plateShiftsRef.current.get(node.key) ?? 0)) {
+          plateShiftsRef.current.set(node.key, shift);
+          node.el.style.transform = shift ? `translateY(${shift}px)` : "";
+        }
+        placed.push({ top, bottom, left: node.left, right: node.right });
+      }
+    };
+    frame = requestAnimationFrame(pass);
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
   return (
     <>
       {plates.map((plate) => (
         <Html key={plate.key} position={[plate.x, 0.95, plate.z]} center zIndexRange={[5, 0]} style={{ pointerEvents: "none" }}>
           <div
             dir="rtl"
-            className="w-[74px] rounded-md border border-amber-500/50 bg-[#120e08]/90 px-1 py-0 text-center text-[9px] leading-[1.15] font-bold leading-tight text-amber-100 shadow md:w-auto md:whitespace-nowrap md:px-2 md:text-[11px]"
+            data-plate={plate.key}
+            ref={(node) => {
+              if (node) plateNodesRef.current.set(plate.key, node);
+              else {
+                plateNodesRef.current.delete(plate.key);
+                plateShiftsRef.current.delete(plate.key);
+              }
+            }}
+            className="w-[96px] rounded-md border border-amber-500/50 bg-[#120e08]/90 px-1 py-0.5 text-center text-[9px] leading-[1.2] font-bold text-amber-100 shadow md:w-auto md:whitespace-nowrap md:px-2 md:text-[11px]"
           >
-            {plate.code ? <div className="text-amber-400 md:ml-1 md:inline">{plate.code}</div> : null}
-            <span>{plate.name}</span>
+            <div className="truncate">
+              {plate.code ? <span className="text-amber-400 md:ml-1 md:inline">{plate.code} </span> : null}
+              <span>{plate.name}</span>
+            </div>
+            <div className={`text-[8px] font-semibold md:text-[10px] ${PLATE_STATE_CLASS[plate.state] ?? "text-slate-300"}`}>
+              {plate.stateText}
+            </div>
+            <div className="truncate text-[8px] font-medium text-amber-200/80 md:text-[10px]">
+              {plate.task || "من غير مهمة"}
+            </div>
           </div>
         </Html>
       ))}
