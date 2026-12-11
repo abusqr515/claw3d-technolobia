@@ -2,6 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';
 
+const publicOrigin = (req: NextRequest) => {
+  const h = req.headers.get('x-forwarded-host') || req.headers.get('host') || '';
+  const proto = req.headers.get('x-forwarded-proto') || 'https';
+  if (h) return proto + '://' + h;
+  return process.env.PUBLIC_ORIGIN || new URL(req.url).origin;
+};
+
+
 const b64u = (buf: ArrayBuffer) =>
   btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
@@ -26,7 +34,7 @@ export async function GET(req: NextRequest) {
       code,
       client_id: process.env.GOOGLE_CLIENT_ID || '',
       client_secret: process.env.GOOGLE_CLIENT_SECRET || '',
-      redirect_uri: u.origin + '/auth/callback',
+      redirect_uri: publicOrigin(req) + '/auth/callback',
       grant_type: 'authorization_code',
     }),
   });
@@ -43,7 +51,7 @@ export async function GET(req: NextRequest) {
   const payload = Buffer.from(JSON.stringify({ e: email, x: Date.now() + 2592000000, iat: Date.now() })).toString('base64url');
   const sess = payload + '.' + (await sign(payload, process.env.SESSION_SECRET || ''));
 
-  const res = NextResponse.redirect(u.origin + '/', 302);
+  const res = NextResponse.redirect(publicOrigin(req) + '/', 302);
   res.cookies.set('tq_sess', sess, { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 2592000 });
   res.cookies.set('tq_state', '', { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 0 });
   return res;

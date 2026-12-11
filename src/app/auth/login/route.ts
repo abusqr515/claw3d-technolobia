@@ -2,9 +2,17 @@ import { NextRequest, NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';
 
+const publicOrigin = (req: NextRequest) => {
+  const h = req.headers.get('x-forwarded-host') || req.headers.get('host') || '';
+  const proto = req.headers.get('x-forwarded-proto') || 'https';
+  if (h) return proto + '://' + h;
+  return process.env.PUBLIC_ORIGIN || new URL(req.url).origin;
+};
+
+
 export async function GET(req: NextRequest) {
   const state = crypto.randomUUID().replace(/-/g, '');
-  const origin = new URL(req.url).origin;
+  const origin = publicOrigin(req);
   const p = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID || '',
     redirect_uri: origin + '/auth/callback',
