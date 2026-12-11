@@ -123,7 +123,7 @@ export const fitDeskFrameToViewport = (
     (ROOM_SCREEN_HEIGHT * height) / Math.max(0.001, floorExtents.height);
   // Chips sit on the desk centres, so the margin has to clear half a chip on
   // the outermost desk or the edge shaves it off.
-  const margin = Math.max(sideMarginPx, 24);
+  const margin = Math.min(sideMarginPx, 4);
   const zoomForDeskWidth = (width - margin * 2) / Math.max(0.001, projectedWidth);
   const zoom = Math.min(
     maxZoom,
