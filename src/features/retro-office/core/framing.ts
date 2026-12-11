@@ -113,6 +113,14 @@ export const fitDeskFrameToViewport = (
     maxZoom?: number;
   },
 ): { target: Vec3; zoom: number } => {
+  // The frame is measured against the real screen. The container the scene sits
+  // in can be a different size (it carries the HUD band), and using it here put
+  // the outermost desk chips under the screen edge.
+  const viewWidth =
+    typeof window === "undefined" ? width : window.innerWidth;
+  const viewHeight =
+    typeof window === "undefined" ? height : window.innerHeight;
+
   const { width: projectedWidth } = projectedExtents(deskFrameCorners(frame));
   const floorExtents = projectedExtents(deskFrameCorners(OFFICE_FLOOR_FRAME));
 
@@ -120,11 +128,12 @@ export const fitDeskFrameToViewport = (
   // screen height. The desks then have to still fit across the width, so the
   // width fit is a ceiling, never a second source of zoom.
   const zoomForRoomHeight =
-    (ROOM_SCREEN_HEIGHT * height) / Math.max(0.001, floorExtents.height);
+    (ROOM_SCREEN_HEIGHT * viewHeight) / Math.max(0.001, floorExtents.height);
   // Chips sit on the desk centres, so the margin has to clear half a chip on
   // the outermost desk or the edge shaves it off.
   const margin = Math.min(sideMarginPx, 4);
-  const zoomForDeskWidth = (width - margin * 2) / Math.max(0.001, projectedWidth);
+  const zoomForDeskWidth =
+    (viewWidth - margin * 2) / Math.max(0.001, projectedWidth);
   const zoom = Math.min(
     maxZoom,
     Math.max(minZoom, Math.min(zoomForRoomHeight, zoomForDeskWidth)),
@@ -146,7 +155,7 @@ export const fitDeskFrameToViewport = (
   const upShift =
     dot(floorCentre, UP) -
     dot(deskCentre, UP) +
-    (ROOM_CENTRE_FRACTION - 0.5) * (height / zoom);
+    (ROOM_CENTRE_FRACTION - 0.5) * (viewHeight / zoom);
   const focus: Vec3 = [
     deskCentre[0] + UP[0] * upShift,
     deskCentre[1] + UP[1] * upShift,
