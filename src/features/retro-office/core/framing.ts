@@ -49,9 +49,16 @@ export const deskFrameCorners = (frame: DeskFrame): Vec3[] => [
 // The canvas only takes its zoom prop when it mounts, so a desk frame that
 // arrives after mount would never reach the camera. The last computed fit is
 // published here and the camera animator keeps the camera on it.
-let lastFitZoom: number | null = null;
+let lastFitView: { target: Vec3; zoom: number } | null = null;
 
-export const getLastFitZoom = () => lastFitZoom;
+export const getLastFitView = () => lastFitView;
+
+// The office camera always sits at this offset from whatever it looks at.
+export const CAMERA_FIT_OFFSET: Vec3 = [
+  DISTRICT_CAMERA_POSITION[0] - DISTRICT_CAMERA_TARGET[0],
+  DISTRICT_CAMERA_POSITION[1] - DISTRICT_CAMERA_TARGET[1],
+  DISTRICT_CAMERA_POSITION[2] - DISTRICT_CAMERA_TARGET[2],
+];
 
 const projectedExtents = (points: Vec3[]) => {
   const rights = points.map((point) => dot(point, RIGHT));
@@ -111,14 +118,12 @@ export const fitDeskFrameToViewport = (
   // screen (useful when a header bar owns the top of the viewport).
   const shift = ((0.5 - verticalBias) * height) / zoom;
 
-  lastFitZoom = zoom;
+  const target: Vec3 = [
+    focus[0] + UP[0] * shift,
+    focus[1] + UP[1] * shift,
+    focus[2] + UP[2] * shift,
+  ];
+  lastFitView = { target, zoom };
 
-  return {
-    target: [
-      focus[0] + UP[0] * shift,
-      focus[1] + UP[1] * shift,
-      focus[2] + UP[2] * shift,
-    ],
-    zoom,
-  };
+  return { target, zoom };
 };
