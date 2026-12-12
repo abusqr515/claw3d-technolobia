@@ -42,6 +42,7 @@ type MeasureRow = {
   definition_ar: string | null;
   window_ar: string | null;
   source_ar: string | null;
+  unit_ar: string | null;
 };
 
 type Payload = {
@@ -54,6 +55,7 @@ type Payload = {
     definition: string;
     window: string;
     source: string;
+    unit: string;
     value: number | null;
     measured_at: string | null;
     subject_key: string | null;
@@ -94,6 +96,7 @@ const build = (rows: MeasureRow[], defs: MeasureRow[], fetchedAt: string, stale:
       definition,
       window,
       source,
+      unit: def?.unit_ar ?? row?.unit_ar ?? "",
       value: measured,
       measured_at: row?.measured_at ?? null,
       subject_key: row?.subject_key ?? null,
@@ -119,7 +122,7 @@ export async function GET() {
 
   try {
     const [rows, defs] = await Promise.all([
-      read("business_metrics_current?select=metric,subject_key,measured_number,measured_at,label_ar,definition_ar,window_ar,source_ar&order=measured_at.desc&limit=200"),
+      read("business_metrics_current?select=metric,subject_key,measured_number,measured_at,label_ar,definition_ar,window_ar,source_ar,unit_ar&order=measured_at.desc&limit=200"),
       read("metric_definitions?select=metric,label_ar,definition_ar,window_ar,source_ar"),
     ]);
     const payload = build(rows, defs, now, false);
