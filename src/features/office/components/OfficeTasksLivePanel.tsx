@@ -45,9 +45,9 @@ const toRow = (record: Record<string, unknown>): TaskRow | null => {
 const PLACEHOLDER_TITLE = /اعمل مهمة اسمها|^مهمة اسمها/;
 // A greeting, a bare question, or a one-word title is not a task: it has no
 // action, no object and no result. Those never reach the board.
-const GREETING_TITLE = /^(صباح|مساء)( الخير| النور)?$|^(اهلا|أهلا|أهلاً|هاي|مرحبا|تمام|شكرا|شكراً|تسلم)$/;
+const GREETING_TITLE = /^(صباح|مساء)\s+(الخير|النور)|^(اهلا|أهلا|أهلاً|هاي|مرحبا|تمام|شكرا|شكراً|تسلم)(\s|$)/;
 const isPlaceholder = (title: string | null) => {
-  const text = (title ?? "").trim();
+  const text = (title ?? "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
   if (!text) return true;
   if (GREETING_TITLE.test(text)) return true;
   if (/[؟?]$/.test(text)) return true;
