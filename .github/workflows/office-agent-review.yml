@@ -1,20 +1,29 @@
 name: office agent - publish review (keyed path)
 
 
-# Seat E05. Reviews a page before it publishes and writes the verdict as a row:
-# pass, or reject with the reasons and the numbers behind them.
+# Seat E05. Reviews pages that changed since the last run and writes one row per
+# page: pass, or reject with the reasons and the numbers behind them.
 #
-# The deploy hook passes the pages it changed. Until that hook exists, dispatch
-# this by hand with the pages in `targets`.
+# The change set comes from comparing a hash of each page's visible text with
+# the previous run's hashes (kept in the Actions cache). The sitemap's lastmod
+# is not used: the generator stamps every page with the deploy date, so it says
+# nothing about what changed.
+#
+# `repository_dispatch` (type: publish-review, client_payload.targets) lets the
+# publishing side ask for specific pages right after a deploy.
 
 
 on:
+  schedule:
+    - cron: "15 9 * * *"
   workflow_dispatch:
     inputs:
       targets:
-        description: "Comma-separated page URLs to review"
-        required: true
-        default: "https://technolobia-hub.pages.dev/articles/ai-assistant-rows-not-numbers"
+        description: "Comma-separated page URLs (leave empty to review what changed)"
+        required: false
+        default: ""
+  repository_dispatch:
+    types: [publish-review]
 
 
 permissions:
@@ -24,13 +33,22 @@ permissions:
 jobs:
   review:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Review the pages and write one row each
+
+      - name: Restore the last run's page hashes
+        uses: actions/cache@v4
+        with:
+          path: .review-state.json
+          key: review-state-${{ github.run_id }}
+          restore-keys: |
+            review-state-
+
+      - name: Review what changed and write one row per page
         env:
           OFFICE_URL: https://technolobia-office.onrender.com
           OFFICE_AGENT_KEY: ${{ secrets.OFFICE_AGENT_KEY }}
           AGENT_CODE: E05
-          TARGETS: ${{ inputs.targets }}
+          TARGETS: ${{ inputs.targets || github.event.client_payload.targets }}
         run: python3 .github/scripts/publish-review.py
