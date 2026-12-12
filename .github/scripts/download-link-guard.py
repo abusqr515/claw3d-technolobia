@@ -140,6 +140,11 @@ def main() -> int:
             links.setdefault(link, page)
 
     checked = list(links)[:MAX_LINKS]
+    if not checked:
+        # Zero links found is a detection failure, not a clean result. Never
+        # write a green row for it.
+        print(f"::error::found no download links on {len(pages)} app pages; not writing a row")
+        return 1
     broken, blocked = [], []
     for link in checked:
         status = link_status(link)
