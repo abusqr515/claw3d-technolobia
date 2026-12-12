@@ -167,7 +167,13 @@ def main() -> int:
             blocked.append(link)
 
     today = datetime.datetime.now(datetime.timezone.utc).strftime("%m-%d")
-    title = f"روابط التحميل {today} · {len(pages)} صفحة · {len(checked)} رابط · {len(broken)} مكسورة"
+    pages_ok = len(pages) - page_errors
+    # "40 of 40" is the point: a slice that half-loaded must not read as a clean
+    # pass over the whole slice.
+    title = (
+        f"روابط التحميل {today} · {pages_ok}/{len(pages)} صفحة · "
+        f"{len(checked)} رابط · {len(broken)} مكسورة"
+    )
 
     detail = (
         f"agent-downloads store pages={len(pages)} links={len(checked)} broken={len(broken)} "
