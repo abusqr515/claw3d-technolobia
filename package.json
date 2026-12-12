@@ -19,7 +19,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest",
     "e2e": "playwright test",
-    "prebuild": "node scripts/decode-fonts.mjs"
+    "prebuild": "node scripts/ensure-fonts.mjs"
   },
   "dependencies": {
     "@noble/ed25519": "^3.0.0",
