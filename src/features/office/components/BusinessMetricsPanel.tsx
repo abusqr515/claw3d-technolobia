@@ -22,7 +22,10 @@ type Item = {
 
 type Payload = { ok: boolean; stale: boolean; fetched_at: string; items: Item[]; error?: string };
 
-const arabicNumber = new Intl.NumberFormat("ar-EG", { maximumFractionDigits: 2 });
+const arabicNumber = new Intl.NumberFormat("ar-EG", { maximumFractionDigits: 2, useGrouping: false });
+
+// No leading zeros, ever: the owner reads a count, not a padded field.
+const displayNumber = (value: number): string => arabicNumber.format(value).replace(/^٠+(?=[٠-٩])/, "");
 
 // Subject keys are database identifiers; the owner's screen shows Arabic only.
 const subjectLabel = (key: string | null): string => {
@@ -95,7 +98,7 @@ export function BusinessMetricsPanel() {
               <div className="mt-1 text-sm text-amber-300">غير مقاس</div>
             ) : (
               <div className="mt-1 text-2xl font-semibold text-white">
-                {item.value === 0 ? `${arabicNumber.format(0)} صفر` : arabicNumber.format(item.value)}
+                {item.value === 0 ? "صفر" : displayNumber(item.value)}
               </div>
             )}
             <div className="mt-1 text-[11px] leading-5 text-white/70">{item.definition}</div>
