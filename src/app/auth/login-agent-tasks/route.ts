@@ -24,7 +24,7 @@ const headers = (extra: Record<string, string> = {}) => ({
 });
 
 const noStore = { "Cache-Control": "no-store" } as const;
-const TASK_SELECT = "id,title,assigned_agent,status,created_at,updated_at,is_test";
+const TASK_SELECT = "id,title,assigned_agent,status,metric,measured_number,supersedes,created_at,updated_at,is_test";
 
 const keyMatches = (given: string, expected: string) => {
   if (!given || !expected || given.length !== expected.length) return false;
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
   const denied = deny(request);
   if (denied) return denied;
 
-  let body: { title?: unknown; assignedAgent?: unknown; status?: unknown; source?: unknown };
+  let body: { title?: unknown; assignedAgent?: unknown; status?: unknown; source?: unknown; metric?: unknown; measuredNumber?: unknown };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -61,13 +61,45 @@ export async function POST(request: Request) {
   const requestedStatus = typeof body.status === "string" ? body.status.trim() : "";
   const status = allowedStatus.includes(requestedStatus) ? requestedStatus : "Backlog";
   const source = typeof body.source === "string" && body.source.trim() ? body.source.trim() : "agent";
+  // A metric is a stable name, not a sentence. A number is a number, or null for
+  // "not measured" — never zero as a stand-in. Both were missing on 12/12: 42
+  // rows carried the literal «غير مقاس» while the real figure sat in the title.
+  const metric = typeof body.metric === "string" && /^[a-z0-9_]{3,60}$/.test(body.metric.trim()) ? body.metric.trim() : null;
+  const measuredNumber =
+    typeof body.measuredNumber === "number" && Number.isFinite(body.measuredNumber) ? body.measuredNumber : null;
   if (!title) return NextResponse.json({ error: "title is required" }, { status: 400, headers: noStore });
   if (title.length > 200) return NextResponse.json({ error: "title is too long" }, { status: 400, headers: noStore });
+
+  // Same seat, same metric: the new row points at the one it corrects, so a
+  // reader takes the last row in the chain instead of weighing two "Done" rows
+  // with different numbers the same.
+  let supersedes: string | null = null;
+  if (metric && assignedAgent) {
+    const prevRes = await fetch(
+      `${dbUrl()}/rest/v1/office_tasks?select=id&assigned_agent=eq.${encodeURIComponent(assignedAgent)}&metric=eq.${encodeURIComponent(metric)}&order=created_at.desc&limit=1`,
+      { headers: headers(), cache: "no-store" },
+    );
+    if (prevRes.ok) {
+      const prev = (await prevRes.json()) as Array<{ id?: string }>;
+      supersedes = prev?.[0]?.id ?? null;
+    }
+  }
 
   const insertRes = await fetch(`${dbUrl()}/rest/v1/office_tasks`, {
     method: "POST",
     headers: headers({ Prefer: "return=representation" }),
-    body: JSON.stringify([{ title, assigned_agent: assignedAgent || null, status, source_url: source, is_test: false }]),
+    body: JSON.stringify([
+      {
+        title,
+        assigned_agent: assignedAgent || null,
+        status,
+        source_url: source,
+        is_test: false,
+        metric,
+        measured_number: measuredNumber,
+        supersedes,
+      },
+    ]),
     cache: "no-store",
   });
   if (!insertRes.ok) {
@@ -86,5 +118,5 @@ export async function POST(request: Request) {
   if (!Array.isArray(rows) || rows.length !== 1) {
     return NextResponse.json({ ok: false, error: "row not found on read-back", id }, { status: 502, headers: noStore });
   }
-  return NextResponse.json({ ok: true, id, task: rows[0], verified: true }, { headers: noStore });
+  return NextResponse.json({ ok: true, id, metric, measured_number: measuredNumber, supersedes, task: rows[0], verified: true }, { headers: noStore });
 }
