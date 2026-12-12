@@ -18,3 +18,13 @@ create index if not exists office_tasks_chain_idx
 -- العرض مبني على supersedes نفسه، فمش محتاج تعديل: الصف اللي حد بيصحّحه بيخرج،
 -- والصفوف اللي مالهاش خليفة بتفضل. المطلوب بس إن الكاتب يحسب supersedes
 -- على المفتاح الصح.
+
+-- العرض اتعمل في 0003 بـ select t.* وقتها مكانش فيه subject_key، فعمود جديد
+-- مش بيظهر فيه. لازم يتعاد بناؤه بعد أي عمود جديد.
+drop view if exists public.office_tasks_current;
+create view public.office_tasks_current as
+select t.*
+  from public.office_tasks t
+ where not exists (
+   select 1 from public.office_tasks n where n.supersedes = t.id
+ );
