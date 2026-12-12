@@ -14,6 +14,7 @@ type Item = {
   definition: string;
   window: string;
   source: string;
+  unit: string;
   value: number | null;
   measured_at: string | null;
   subject_key: string | null;
@@ -97,8 +98,11 @@ export function BusinessMetricsPanel() {
             {item.value === null ? (
               <div className="mt-1 text-sm text-amber-300">غير مقاس</div>
             ) : (
-              <div className="mt-1 text-2xl font-semibold text-white">
-                {item.value === 0 ? "صفر" : displayNumber(item.value)}
+              <div className="mt-1 flex items-baseline gap-1.5 text-white">
+                <span className="text-2xl font-semibold" style={{ fontFamily: '"Noto Naskh Arabic", "Amiri", "Traditional Arabic", serif' }}>
+                  {item.value === 0 ? "صفر" : displayNumber(item.value)}
+                </span>
+                {item.unit ? <span className="text-sm text-white/60">{item.unit}</span> : null}
               </div>
             )}
             <div className="mt-1 text-[11px] leading-5 text-white/70">{item.definition}</div>
