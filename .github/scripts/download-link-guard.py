@@ -54,26 +54,47 @@ def office_rows() -> list:
         return json.loads(response.read().decode()).get("rows") or []
 
 
-def link_status(url: str) -> int:
-    """Status for one download link. 0 means the check itself failed."""
-    try:
-        req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": UA})
-        with urllib.request.urlopen(req, timeout=25) as response:
-            return response.status
-    except urllib.error.HTTPError as error:
-        if error.code not in (405, 501):
-            return error.code
-    except Exception:  # noqa: BLE001 - a dead link is the finding
-        return 0
+def _request(url: str, method: str, extra: dict, hops: int = 4) -> int:
+    """Status for one request, following redirects urllib refuses to follow.
 
-    try:
-        req = urllib.request.Request(url, headers={"User-Agent": UA, "Range": "bytes=0-0"})
-        with urllib.request.urlopen(req, timeout=25) as response:
-            return response.status
-    except urllib.error.HTTPError as error:
-        return error.code
-    except Exception:  # noqa: BLE001
-        return 0
+    urllib follows 301/302/303/307 but not 308, so a permanent redirect looked
+    like a failure. Any 3xx here is followed by hand before it is judged.
+    """
+    while hops > 0:
+        hops -= 1
+        req = urllib.request.Request(url, method=method, headers={"User-Agent": UA, **extra})
+        try:
+            with urllib.request.urlopen(req, timeout=25) as response:
+                return response.status
+        except urllib.error.HTTPError as error:
+            location = error.headers.get("Location") if error.headers else None
+            if 300 <= error.code < 400 and location:
+                url = urllib.parse.urljoin(url, location)
+                continue
+            return error.code
+    return 0
+
+
+def link_status(url: str) -> int:
+    """Status for one download link, retried once.
+
+    A single network blip must never be reported as a dead link: the whole
+    point of this seat is that its numbers are true. 0 means every attempt
+    failed, which the caller reports as unknown, not as broken.
+    """
+    attempts = 0
+    last = 0
+    while attempts < 2:
+        attempts += 1
+        status = _request(url, "HEAD", {})
+        if status in (405, 501):
+            status = _request(url, "GET", {"Range": "bytes=0-0"})
+        if status == 0:
+            status = _request(url, "GET", {})
+        last = status
+        if status not in (0, 429, 500, 502, 503, 504):
+            return status
+    return last
 
 
 def download_links(html: str, base: str) -> list:
@@ -157,13 +178,16 @@ def main() -> int:
         # write a green row for it.
         print(f"::error::found no download links on {len(pages)} app pages; not writing a row")
         return 1
-    broken, blocked = [], []
+    broken, blocked, unknown = [], [], []
     for link in checked:
         status = link_status(link)
-        if status == 0 or status == 404 or status == 410 or status >= 500:
+        if status in (404, 410):
             broken.append(link)
             print(f"broken {status} {link}")
-        elif status in BLOCKED:
+        elif status == 0:
+            unknown.append(link)
+            print(f"unknown 0 {link}")
+        elif status in BLOCKED or status >= 500:
             blocked.append(link)
 
     today = datetime.datetime.now(datetime.timezone.utc).strftime("%m-%d")
@@ -172,11 +196,11 @@ def main() -> int:
     # pass over the whole slice.
     title = (
         f"روابط التحميل {today} · {pages_ok}/{len(pages)} صفحة · "
-        f"{len(checked)} رابط · {len(broken)} مكسورة"
+        f"{len(checked)} رابط · {len(broken)} مكسورة · {len(unknown)} مش معروف"
     )
 
     detail = (
-        f"agent-downloads store pages={len(pages)} links={len(checked)} broken={len(broken)} "
+        f"agent-downloads store pages={len(pages)} links={len(checked)} broken={len(broken)} unknown={len(unknown)} "
         f"blocked={len(blocked)} page_errors={page_errors} cursor={start} next={next_cursor} total={len(apps)}"
     )
     if broken:
