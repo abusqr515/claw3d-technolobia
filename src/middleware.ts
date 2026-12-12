@@ -5,7 +5,7 @@ import { NextRequest, NextResponse } from 'next/server';
 // The agent path authenticates with its own key header and only touches
 // office_tasks, so it is not part of the browser session gate. The route
 // itself fails closed when the key is missing or wrong.
-const PUBLIC = ['/auth/login', '/auth/callback', '/_next', '/favicon.ico', '/healthz'];
+const PUBLIC = ['/auth/login', '/auth/callback', '/_next', '/favicon.ico', '/healthz', '/auth/office-board'];
 
 function b64urlToBytes(s: string): Uint8Array {
   const b = atob(s.replace(/-/g, '+').replace(/_/g, '/'));
