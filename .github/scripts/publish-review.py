@@ -119,10 +119,15 @@ def review(url: str, prices: set) -> dict:
 
     stray_prices = []
     if prices:
-        for match in re.finditer(r"\d{1,6}", text):
-            value = int(match.group(0))
+        # Thousands separators are part of the number: "2,799 يوان" is one
+        # price, not the price 799. And a foreign-currency price is not one of
+        # our service prices, so it is never a stray.
+        for match in re.finditer(r"\d{1,3}(?:[,\u066C]\d{3})+|\d{1,6}", text):
+            value = int(re.sub(r"[,\u066C]", "", match.group(0)))
             window = text[max(0, match.start() - 90): match.end() + 90]
             if not any(word in window for word in PRICE_WORDS):
+                continue
+            if any(currency in window for currency in ("يوان", "دولار", "ريال", "درهم", "$")):
                 continue
             tail = text[match.end(): match.end() + 8]
             if 1900 <= value <= 2100 and not re.match(r"\s*(ج\.م|جنيه)", tail):
