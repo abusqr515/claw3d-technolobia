@@ -127,6 +127,50 @@ const answerWhatIsStopped = async (): Promise<{ ok: boolean; output: string; num
   };
 };
 
+/** «مين شغال»: which seat has work moving right now, read from the tasks table, not from a claim. */
+const answerWhoIsWorking = async (): Promise<{ ok: boolean; output: string; numbers: Record<string, unknown> }> => {
+  const res = await fetch(
+    `${dbUrl()}/rest/v1/office_tasks?select=assigned_agent,status,title&is_test=eq.false&status=eq.In_Progress&order=created_at.asc&limit=500`,
+    { headers: headers(), cache: "no-store" },
+  );
+  if (!res.ok) {
+    const detail = (await res.text()).replace(/\s+/g, " ").slice(0, 160);
+    return { ok: false, output: `مش عارف أقرا المهام: ${detail}`, numbers: {} };
+  }
+  const rows = (await readJson<{ assigned_agent: string | null; status: string | null; title: string | null }[]>(res)) ?? [];
+  const byAgent: Record<string, number> = {};
+  for (const row of rows) {
+    const key = String(row.assigned_agent ?? "بدون مقعد");
+    byAgent[key] = (byAgent[key] ?? 0) + 1;
+  }
+  const seats = Object.keys(byAgent).sort((a, b) => byAgent[b] - byAgent[a]);
+  const output = seats.length
+    ? `شغال ${rows.length} مهمة على ${seats.length} مقعد: ${seats.map((seat) => `${seat} ${byAgent[seat]}`).join(" · ")}`
+    : "مفيش مهمة شغالة دلوقتي";
+  return { ok: true, output, numbers: { working_tasks: rows.length, seats_working: seats.length, by_agent: byAgent } };
+};
+
+/** «آخر صفوف مقعد»: the newest rows a seat wrote, so a spoken claim can be checked against them. */
+const answerSeatRows = async (commandText: string): Promise<{ ok: boolean; output: string; numbers: Record<string, unknown> }> => {
+  const match = commandText.match(/E\d{2}/i);
+  if (!match) return { ok: false, output: "اكتب كود المقعد مع الأمر، مثال: آخر صفوف E01", numbers: {} };
+  const agent = match[0].toUpperCase();
+  const res = await fetch(
+    `${dbUrl()}/rest/v1/office_tasks?select=id,title,status,created_at&assigned_agent=eq.${agent}&order=created_at.desc&limit=5`,
+    { headers: headers(), cache: "no-store" },
+  );
+  if (!res.ok) {
+    const detail = (await res.text()).replace(/\s+/g, " ").slice(0, 160);
+    return { ok: false, output: `مش عارف أقرا صفوف ${agent}: ${detail}`, numbers: {} };
+  }
+  const rows = (await readJson<{ id: string; title: string | null; status: string | null; created_at: string }[]>(res)) ?? [];
+  if (rows.length === 0) return { ok: true, output: `${agent} مالوش صفوف لسه`, numbers: { agent, rows: 0 } };
+  const output = rows
+    .map((row) => `${new Date(row.created_at).toISOString().slice(5, 16)} · ${String(row.title ?? "").slice(0, 40)} · ${String(row.status ?? "")}`)
+    .join(" | ");
+  return { ok: true, output: `${agent}: ${output}`, numbers: { agent, rows: rows.length, newest_id: rows[0]?.id ?? null } };
+};
+
 const writeResult = async (fromAgent: string, messageType: string, status: string, commandId: number, commandText: string, ok: boolean, output: string, numbers: Record<string, unknown>) => {
   const res = await fetch(`${dbUrl()}/rest/v1/agent_messages`, {
     method: "POST",
@@ -226,8 +270,22 @@ export async function POST(request: Request) {
   let result: { ok: boolean; output: string; numbers: Record<string, unknown> };
   if (/واقف|معلق|متوقف/.test(normalized) || /what.*(stopped|blocked|stuck)/i.test(commandText)) {
     result = await answerWhatIsStopped();
+  } else if (/مين شغال|شغال مين/.test(normalized) || /who.*working/i.test(commandText)) {
+    result = await answerWhoIsWorking();
+  } else if (/اخر صفوف|صفوف مقعد/.test(normalized) || /last rows/i.test(commandText)) {
+    result = await answerSeatRows(commandText);
+  } else if (/شغل مراجعه/.test(normalized) || /run publish review/i.test(commandText)) {
+    result = {
+      ok: false,
+      output: "الأمر ده بيغيّر حاجة على الإنتاج (بيشغّل مراجعة نشر) ومقفول لحد ما تبقى فيه بوابة موافقة. اتسجل هنا، ومحصلش تنفيذ.",
+      numbers: { blocked_by: "approval_gate", production_change: true },
+    };
   } else {
-    result = { ok: false, output: "الأمر ده مش مدعوم بعد", numbers: {} };
+    result = {
+      ok: false,
+      output: "الأمر ده مش في القايمة فمرفوض ومتسجل. المتاح: إيه اللي واقف · مين شغال · آخر صفوف E01 · شغّل مراجعة النشر (مقفول ببوابة موافقة).",
+      numbers: { refused: true, allowlist_miss: true },
+    };
   }
 
   // The bus rejects a sender it does not know ("bad from_agent"), so try the
