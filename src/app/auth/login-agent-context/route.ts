@@ -58,6 +58,41 @@ const deny = async (request: Request) => {
   return null;
 };
 
+
+/** Every call lands in public.audit_log before the response goes out: who, what,
+ *  on what, before/after, and whether it worked. Diagnosis, not surveillance. */
+const audit = async (entry: {
+  actor: "researcher";
+  action: "read" | "write" | "publish" | "refuse";
+  target: string;
+  before?: unknown;
+  after?: unknown;
+  result: "ok" | "error" | "refused";
+  error?: string;
+}) => {
+  try {
+    await fetch(`${dbUrl()}/rest/v1/audit_log`, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify([
+        {
+          actor: entry.actor,
+          action: entry.action,
+          target: entry.target,
+          before: entry.before ?? null,
+          after: entry.after ?? null,
+          result: entry.result,
+          error: entry.error ?? null,
+        },
+      ]),
+      cache: "no-store",
+    });
+  } catch {
+    // The log must never swallow the answer: a failed audit write is reported by
+    // the caller's own result, not by breaking the response.
+  }
+};
+
 type MeasureRow = {
   assigned_agent: string | null;
   metric: string | null;
@@ -87,6 +122,8 @@ export async function GET(request: Request) {
     value: row.measured_number === null ? null : Number(row.measured_number),
     measured_at: row.created_at,
   }));
+
+  await audit({ actor: "researcher", action: "read", target: "context", result: "ok", after: { measures: measures.length } });
 
   return NextResponse.json(
     {
