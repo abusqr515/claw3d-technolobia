@@ -325,7 +325,7 @@ export default function OfficeControlPage() {
         setReviewer(session?.signedIn && session.name ? { name: session.name, email: String(session.email ?? "") } : null);
       }
       if (snapshot?.ok) {
-        const data = await snapshot.json() as { available: boolean; agents: AgentRow[]; tasks: TaskRow[]; rows: ApprovalRow[]; counts: {open:number;waiting:number;byStatus:Record<string,number>} };
+        const data = await snapshot.json() as { available: boolean; agents: AgentRow[]; tasks: TaskRow[]; rows: ApprovalRow[]; counts: {open:number;waiting:number;working?:number;byStatus:Record<string,number>} };
         if (data.available) {
           setAgents(data.agents); setTasks(data.tasks); setRows(data.rows); setWork(data.counts);
           setUpdated(new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }));
@@ -385,6 +385,11 @@ export default function OfficeControlPage() {
     }
     return set;
   }, [tasks]);
+
+  const reviewed = useMemo(
+    () => tasks.filter((task) => String((task as { reviewer_name?: string | null }).reviewer_name ?? "").trim() !== "").slice(0, 4),
+    [tasks],
+  );
 
   const roster = useMemo(() => {
     const list: Array<{ code: string; name: string; role: string; state: Scene; task: string }> = [];
@@ -545,7 +550,7 @@ export default function OfficeControlPage() {
 
   // أرقام الكروت من مصدر واحد بس: البريف المقيس من الصفوف الحقيقية.
   // لو البريف لسه مجاش، الشاشة بتقول «—» بدل ما تعرض رقم من مصدر تاني.
-  const running = brief ? brief.working : null;
+  const running = work ? (work as { working?: number }).working ?? 0 : null;
   const waiting = work?.waiting ?? null;
   const opened = work?.open ?? null;
   // الرقم الكبير = المهام المفتوحة المتميزة. تحته صفوف القاعدة قبل الدمج
@@ -675,7 +680,7 @@ export default function OfficeControlPage() {
           <span className="text-[10px] text-[#4f7fa8]">{work ? `${ar(rows.length)} طلب` : "غير متاح"}</span>
         </div>
         <p className="mb-2 text-[10px] text-[#7fa8d8]">
-          {reviewer ? `المراجع: ${reviewer.name}` : "مش داخل — القرار محتاج حساب"}
+          {reviewer ? `المراجع: ${reviewer.name}` : "مش داخل — القرار محتاج حساب"}{reviewer ? null : " "}
           {reviewer ? null : (
             <button type="button" onClick={() => setAuthOpen(true)} className="mr-2 text-[10px] text-[#7fe0a3] underline">
               دخول
@@ -753,6 +758,23 @@ export default function OfficeControlPage() {
           })
         )}
       </section>
+
+      {reviewed.length > 0 ? (
+        <section className="relative z-10 mt-4">
+          <h2 className="hud-section mb-2 text-[12px] font-bold">آخر المراجعات</h2>
+          <ul className="hud-panel divide-y divide-[#122a3d] overflow-hidden">
+            {reviewed.map((task) => {
+              const row = task as { id: string; title?: string | null; review_status?: string; reviewer_name?: string | null };
+              return (
+                <li key={row.id} className="flex items-baseline justify-between gap-2 px-2 py-[6px] text-[11px]">
+                  <span className="min-w-0 flex-1 truncate text-[#b9d6ee]">{clean(row.title, "مهمة")}</span>
+                  <span className="shrink-0 text-[9px] text-[#7fa8d8]">{clean(row.reviewer_name, "—")}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
 
       <section className="relative z-10 mt-4">
         <div className="mb-2 flex items-center justify-between">
