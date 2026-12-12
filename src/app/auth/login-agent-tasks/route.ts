@@ -24,7 +24,7 @@ const headers = (extra: Record<string, string> = {}) => ({
 });
 
 const noStore = { "Cache-Control": "no-store" } as const;
-const TASK_SELECT = "id,title,assigned_agent,status,metric,measured_number,supersedes,created_at,updated_at,is_test";
+const TASK_SELECT = "id,title,assigned_agent,status,metric,subject_key,measured_number,supersedes,created_at,updated_at,is_test";
 
 const keyMatches = (given: string, expected: string) => {
   if (!given || !expected || given.length !== expected.length) return false;
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
   const denied = deny(request);
   if (denied) return denied;
 
-  let body: { title?: unknown; assignedAgent?: unknown; status?: unknown; source?: unknown; metric?: unknown; measuredNumber?: unknown };
+  let body: { title?: unknown; assignedAgent?: unknown; status?: unknown; source?: unknown; metric?: unknown; measuredNumber?: unknown; subjectKey?: unknown };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -67,6 +67,9 @@ export async function POST(request: Request) {
   const metric = typeof body.metric === "string" && /^[a-z0-9_]{3,60}$/.test(body.metric.trim()) ? body.metric.trim() : null;
   const measuredNumber =
     typeof body.measuredNumber === "number" && Number.isFinite(body.measuredNumber) ? body.measuredNumber : null;
+  // A row can name its own subject inside the metric (a page path, an entity id).
+  // Without it, a per-page writer's rows would supersede each other in turn.
+  const subjectKey = typeof body.subjectKey === "string" && body.subjectKey.trim() ? body.subjectKey.trim().slice(0, 200) : null;
   if (!title) return NextResponse.json({ error: "title is required" }, { status: 400, headers: noStore });
   if (title.length > 200) return NextResponse.json({ error: "title is too long" }, { status: 400, headers: noStore });
 
@@ -75,8 +78,9 @@ export async function POST(request: Request) {
   // with different numbers the same.
   let supersedes: string | null = null;
   if (metric && assignedAgent) {
+    const subjectFilter = subjectKey ? `&subject_key=eq.${encodeURIComponent(subjectKey)}` : "&subject_key=is.null";
     const prevRes = await fetch(
-      `${dbUrl()}/rest/v1/office_tasks?select=id&assigned_agent=eq.${encodeURIComponent(assignedAgent)}&metric=eq.${encodeURIComponent(metric)}&order=created_at.desc&limit=1`,
+      `${dbUrl()}/rest/v1/office_tasks?select=id&assigned_agent=eq.${encodeURIComponent(assignedAgent)}&metric=eq.${encodeURIComponent(metric)}${subjectFilter}&order=created_at.desc&limit=1`,
       { headers: headers(), cache: "no-store" },
     );
     if (prevRes.ok) {
@@ -96,6 +100,7 @@ export async function POST(request: Request) {
         source_url: source,
         is_test: false,
         metric,
+        subject_key: subjectKey,
         measured_number: measuredNumber,
         supersedes,
       },
@@ -118,5 +123,5 @@ export async function POST(request: Request) {
   if (!Array.isArray(rows) || rows.length !== 1) {
     return NextResponse.json({ ok: false, error: "row not found on read-back", id }, { status: 502, headers: noStore });
   }
-  return NextResponse.json({ ok: true, id, metric, measured_number: measuredNumber, supersedes, task: rows[0], verified: true }, { headers: noStore });
+  return NextResponse.json({ ok: true, id, metric, subject_key: subjectKey, measured_number: measuredNumber, supersedes, task: rows[0], verified: true }, { headers: noStore });
 }
