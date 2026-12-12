@@ -141,3 +141,36 @@ GET $U/office_tasks?select=...&assigned_agent=eq.E05 + Accept-Profile: office �
 **القاعدة:** «موجود» يعني فيه صف نتيجة مكتوب، مش راوت بيرد ٤٠١.
 
 **الحالة:** مفتوح لحد أول تشغيل ناجح.
+
+---
+
+## D-07 · P1 · الباص بيقبل «أمر مالك» من أي مرسل — و W01 زنق ٢٢ صف على نفسه
+
+**الدليل** (١٢ ديسمبر ١٢:٣٨Z، قراءة من `office.agent_messages`):
+```
+select c.id, c.from_agent, c.to_agent, left(c.payload->>'text',60) as txt
+  from office.agent_messages c
+ where c.message_type='owner_command'
+   and not exists (select 1 from office.agent_messages r
+                    where r.in_reply_to=c.id and r.message_type in ('handoff','alert','ack'))
+ order by c.id asc;
+```
+→ **٢٥ صف مستني نتيجة.** الأقدم `13` (`OWNER`، «بروب قناة الأوامر من المقر — تجاهل»، ١٠ ديسمبر 13:13Z)، وبعده **`49`–`69` كلهم `W01` → `W01`** (٢٢ صف، ١٠ ديسمبر)، وآخرهم `73`/`74`/`75` (`OWNER`، «إيه اللي واقف؟»، ١٢ ديسمبر 10:10Z).
+
+**الأثر:** المنفّذ بياخد الأقدم (`order=id.asc`). يعني أول صف نتيجة كان هيكتب **رفض لبروب من يومين**، والمالك مش هيشوف إجابة على سؤاله. والـ٢٢ صف بتوع W01 أصلًا مش أوامر مالك: راوت المنفّذ كان بياخد `message_type='owner_command'` من أي `from_agent`، فوكيل بيقدر يزنق الطابور على نفسه.
+
+**القاعدة:** «أمر مالك» = `from_agent='OWNER'`. أي مرسل تاني طلب داخلي، مش أمر بيتنفّذ.
+
+**الحالة:** مفتوح لحد ما فلتر `from_agent=eq.OWNER` ينزل على اللايف ويتشغّل مرة.
+
+---
+
+## D-08 · P1 · قيود `office.agent_messages` عايشة في الداتابيز ومش في الريبو
+
+**الدليل:** `ops/migrations/` فيه **`0001-office-settings.sql` بس** (٦٣ سطر، ومفيهوش `agent_messages`). والتلات قيود اللي رفضت صف النتيجة (`agent_messages_status_times_check` · `agent_messages_handoff_needs_task` · `agent_messages_ack_ref_check`) مش موجودة في أي ملف في الريبو.
+
+**الأثر:** كل وكيل بيصلّح كاتب الصف بيدوّر على نص القيد من الداتابيز من الأول، والعيب بيتكرر لأن اللي بيقرا الريبو مش شايف القاعدة.
+
+**الإصلاح:** `ops/migrations/0002-office-agent-messages-constraints.sql` — الخمس قيود + دالة `office.msg_agents_ok()` والمشغّل، بنصهم من `pg_constraint`، والملف آمن يتكرر (اتشغّل جوه transaction واترجّع: صفر أخطاء، وعدد القيود فضل ٨).
+
+**الحالة:** اتكتب الملف.
