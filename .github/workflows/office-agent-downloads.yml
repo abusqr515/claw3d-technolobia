@@ -1,0 +1,34 @@
+name: office agent - download link guard (keyed path)
+
+
+# Second unattended agent doing one real job: walk a stored rotating slice of
+# the store's app pages, check every download link on them, and write one row
+# to the office board through the agent path. No model, no browser.
+# The slice cursor lives in the row it writes (next=N), so a late run never
+# skips and a skipped run never repeats.
+
+
+on:
+  schedule:
+    - cron: "37 7 * * *"
+  workflow_dispatch:
+
+
+permissions:
+  contents: read
+
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the download links and write the result row
+        env:
+          OFFICE_URL: https://technolobia-office.onrender.com
+          OFFICE_AGENT_KEY: ${{ secrets.OFFICE_AGENT_KEY }}
+          STORE: https://technolobia-store.pages.dev
+          AGENT_CODE: E02
+          SLICE: "40"
+        run: python3 .github/scripts/download-link-guard.py
