@@ -19,6 +19,8 @@ Links answering 403/429/5xx are reported as blocked, not broken: a single
 transient answer must never reject a page.
 """
 
+import datetime
+import hashlib
 import json
 import os
 import re
@@ -32,6 +34,8 @@ KEY = os.environ.get("OFFICE_AGENT_KEY", "")
 AGENT = os.environ.get("AGENT_CODE", "E05")
 TARGETS = [t.strip() for t in os.environ.get("TARGETS", "").split(",") if t.strip()]
 PRICES_URL = os.environ.get("PRICES_URL", "https://technolobia-services.pages.dev/prices.json")
+SITEMAP = os.environ.get("SITEMAP", "https://technolobia-hub.pages.dev/sitemap.xml")
+STATE_FILE = os.environ.get("STATE_FILE", ".review-state.json")
 MAX_TARGETS = int(os.environ.get("MAX_TARGETS", "5"))
 
 UA = "technolobia-office-agent/1"
@@ -159,6 +163,68 @@ def review(url: str, prices: set) -> dict:
     }
 
 
+def sitemap_pages(sitemap_url: str) -> list:
+    """Every page the sitemap lists. lastmod is not used: the generator stamps
+    the whole site with the deploy date, so it cannot tell what changed."""
+    status, body = fetch(sitemap_url)
+    if status != 200:
+        return []
+    return [m.group(1).strip() for m in re.finditer(r"(?i)<loc>\s*([^<\s]+)\s*</loc>", body)]
+
+
+def visible_text(html: str) -> str:
+    visible = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", html)
+    return re.sub(r"\s+", " ", TAG_RE.sub(" ", visible))
+
+
+def load_state() -> dict:
+    try:
+        with open(STATE_FILE, "r", encoding="utf-8") as handle:
+            return json.load(handle)
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def save_state(state: dict) -> None:
+    with open(STATE_FILE, "w", encoding="utf-8") as handle:
+        json.dump(state, handle, ensure_ascii=False, indent=0)
+
+
+def changed_pages(sitemap_url: str, state: dict) -> tuple:
+    """Pages whose visible text differs from the stored hash, plus the new state."""
+    pages = sitemap_pages(sitemap_url)
+    changed = []
+    fresh = {}
+    for page in pages:
+        status, html = fetch(page)
+        if status != 200:
+            continue
+        digest = hashlib.sha1(visible_text(html).encode("utf-8")).hexdigest()[:16]
+        fresh[page] = digest
+        if state.get(page) != digest:
+            changed.append(page)
+    return changed, fresh
+
+
+def already_reviewed() -> set:
+    """URLs this seat already wrote a verdict for, read back from its own rows."""
+    try:
+        req = urllib.request.Request(
+            f"{OFFICE}/auth/login-agent-read?agent={AGENT}&limit=20",
+            headers={"x-office-agent-key": KEY, "User-Agent": UA},
+        )
+        with urllib.request.urlopen(req, timeout=30) as response:
+            rows = json.loads(response.read().decode()).get("rows") or []
+    except Exception:  # noqa: BLE001
+        return set()
+    seen = set()
+    for row in rows:
+        match = re.search(r"url=(\S+)", str(row.get("source_url") or ""))
+        if match:
+            seen.add(match.group(1))
+    return seen
+
+
 def post_row(payload: dict) -> dict:
     req = urllib.request.Request(
         f"{OFFICE}/auth/login-agent-tasks",
@@ -174,9 +240,20 @@ def main() -> int:
     if not KEY:
         print("::error::OFFICE_AGENT_KEY is not set")
         return 1
-    if not TARGETS:
-        print("::error::no TARGETS given; a review with nothing to review is not a result")
-        return 1
+    targets = list(TARGETS)
+    if not targets:
+        # No hand-written list: take the pages the sitemap says changed today and
+        # that have no verdict yet. That is what makes this a gate and not a
+        # check somebody remembers to run.
+        state = load_state()
+        changed, fresh = changed_pages(SITEMAP, state)
+        seen = already_reviewed()
+        targets = [page for page in changed if page not in seen]
+        print(f"pages scanned={len(fresh)} changed={len(changed)} already reviewed={len(seen)} to review={len(targets)}")
+        save_state(fresh)
+        if not targets:
+            print("nothing new to review today; no row written")
+            return 0
 
     prices = known_prices()
     if not prices:
@@ -185,7 +262,7 @@ def main() -> int:
 
     written = 0
     failures = 0
-    for target in TARGETS[:MAX_TARGETS]:
+    for target in targets[:MAX_TARGETS]:
         result = review(target, prices)
         numbers = result["numbers"]
         path = urllib.parse.urlsplit(target).path or "/"
