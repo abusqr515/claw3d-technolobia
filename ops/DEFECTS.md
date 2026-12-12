@@ -240,3 +240,37 @@ E04  broken_links_reported   0   .github/scripts/numbers-line.py
 **القاعدة:** **أي صورة في أي خدمة عندنا تتثبت على إصدار أو digest. `latest` ممنوع.** أي إعادة تشغيل لخدمة على `latest` ممكن تجيب نسخة جديدة تكسر الإعدادات من غير كوميت من عندنا ولا أثر في الريبو — نفس صنف D-11: تغيير بيحصل بصمت.
 
 **الحالة:** **مقفول ومتحقق** — الرفعة `#16` كانت `TRIGGER: Image updated` ومدتها 1m 46s، وحالة الخدمة **Live**، والصورة المعروضة `librechat / librechat v0.8.9`. والموقع `https://librechat-technolobia.onrender.com` بيرد **200** و`<title>LibreChat</title>`.
+
+---
+
+## D-13 · P1 · البناء بيفشل لأن ملفات الخطوط مش موجودة في الريبو
+
+**الدليل (١٢ ديسمبر، بناء `technolobia-office` الساعة ١٥:٣٣):**
+```
+Error: Turbopack build failed with 3 errors:
+./src/app
+Font file not found: Can't resolve './fonts/bebas-neue-latin-400-normal.woff2'
+Font file not found: Can't resolve './fonts/ibm-plex-mono-latin-400-normal.woff2'
+Font file not found: Can't resolve './fonts/ibm-plex-sans-latin-400-normal.woff2'
+```
+
+**السبب:** `src/app/layout.tsx` بيستخدم `next/font/local` وبيشاور على ٨ ملفات `.woff2`. الملفات الثنائية مش موجودة في الريبو — اللي موجود مكانها `src/app/fonts/fonts.b64.json` (نسخة base64 اتحطت بدل الملفات ومحدش فكّها).
+
+**التحقق:** clone على آخر كوميت + `npm ci` + `next build` = فشل بنفس الـ٣ أخطاء. بعد فك الـbase64 لـ٨ ملفات woff2: **نفس البناء نجح `exit=0`**.
+
+**الإصلاح:** ٨ ملفات woff2 حقيقية على `main` (أولها `ab342ecb3e`، آخرها `15aff8ed13`)، و`scripts/ensure-fonts.mjs` مربوط كـ`prebuild` بيعيد بناء أي ملف ناقص من الـJSON (متجرب: يرجّع الملف الناقص، وidempotent).
+
+**القاعدة:** أي ملف ثنائي بيدخل البناء لازم يكون في الريبو نفسه أو يتولّد في `prebuild`. الـbase64 مش بديل عن الملف — ده مصدر لإعادة البناء بس.
+
+**الحالة:** البناء محليًا `exit=0`. **الرفعة على Render لسه مطلوبة.**
+
+---
+
+## D-14 · P1 · اللوج مش قادر يسجل تصحيح، والقيد في القاعدة مش في الكود
+
+**الدليل (١٢ ديسمبر):** أول محاولة كتابة صف بحث فشلت بـ`ERROR: new row for relation "audit_log" violates check constraint "audit_log_actor_check"` — القيم المسموحة `actor` هي `main`/`researcher`/`workflow` بس، ومسار `measure` الجديد كان بيكتب `actor='agent'`. والأخطر: دالة اللوج بتسكت لو الكتابة فشلت، يعني صف `write` كان هيضيع **بصمت**.
+وكذلك `action` ما كانش فيها `update`، فتصحيح صف بحث مالهوش اسم صادق في اللوج.
+
+**الإصلاح:** الـactor في مسار `measure` بقى `main` (`fdaa851447`)، و`action` بقى فيها `update` (`ops/migrations/0009-audit-log-update-action.sql`، متطبقة على القاعدة).
+
+**القاعدة:** **أي قيمة مقيدة بـCHECK في القاعدة لازم تتنطق من القاعدة نفسها قبل ما تتكتب في كود** — والأخطاء في مسار اللوج ممنوع تتغطى بـ`catch` صامت.
