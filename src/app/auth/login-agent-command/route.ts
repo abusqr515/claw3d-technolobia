@@ -188,8 +188,20 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: `read commands failed: ${detail}` }, { status: 502, headers: noStore });
   }
   const allCommands = (await readJson<BusRow[]>(claimRes)) ?? [];
-  const closed = ["done", "running", "executed", "cancelled"];
-  const pending = allCommands.filter((row) => !closed.includes(String(row.status ?? "").trim().toLowerCase()));
+
+  // This key may read and insert on the bus but not update it, so the reader
+  // never claims by changing a row. A command is answered when a result row
+  // points at it; the first command without one is the next one to run.
+  const resultsRes = await fetch(
+    `${dbUrl()}/rest/v1/agent_messages?select=id,in_reply_to&message_type=eq.command_result&order=id.desc&limit=200`,
+    { headers: headers(), cache: "no-store" },
+  );
+  if (!resultsRes.ok) {
+    const detail = (await resultsRes.text()).replace(/\s+/g, " ").slice(0, 160);
+    return NextResponse.json({ ok: false, error: `read results failed: ${detail}` }, { status: 502, headers: noStore });
+  }
+  const answered = new Set(((await readJson<BusRow[]>(resultsRes)) ?? []).map((row) => Number(row.in_reply_to)));
+  const pending = allCommands.filter((row) => !answered.has(Number(row.id)));
   if (pending.length === 0) {
     const seen: Record<string, number> = {};
     for (const row of allCommands) {
@@ -197,18 +209,12 @@ export async function POST(request: Request) {
       seen[key] = (seen[key] ?? 0) + 1;
     }
     return NextResponse.json(
-      { ok: true, handled: 0, note: "no open owner command", debug: { owner_command_rows: allCommands.length, statuses: seen } },
+      { ok: true, handled: 0, note: "every owner command already has a result row", debug: { owner_command_rows: allCommands.length, answered: answered.size, statuses: seen } },
       { headers: noStore },
     );
   }
 
   const command = pending[0];
-  // Claim it before running: the update only lands if the row is still Unread,
-  // so two readers can never run the same command twice.
-  const claimed = await setCommandStatus(command.id, "Unread", "Running");
-  if (!claimed) {
-    return NextResponse.json({ ok: true, handled: 0, note: `command ${command.id} was claimed by another reader` }, { headers: noStore });
-  }
 
   const commandText = String((command.payload ?? {}).text ?? "").trim();
   const normalized = normalizeArabic(commandText);
@@ -221,10 +227,8 @@ export async function POST(request: Request) {
   }
 
   const written = await writeResult(command.id, commandText, result.ok, result.output, result.numbers);
-  const finished = written.written ? await setCommandStatus(command.id, "Running", "Done") : false;
 
   if (!written.written) {
-    await setCommandStatus(command.id, "Running", "Unread");
     return NextResponse.json(
       { ok: false, handled: 1, command_id: command.id, error: `result row was not stored: ${written.detail}` },
       { status: 502, headers: noStore },
@@ -241,7 +245,6 @@ export async function POST(request: Request) {
       output: result.output,
       numbers: result.numbers,
       result_message_id: written.row?.id ?? null,
-      command_closed: finished,
     },
     { headers: noStore },
   );
