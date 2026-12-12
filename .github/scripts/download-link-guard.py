@@ -77,12 +77,24 @@ def link_status(url: str) -> int:
 
 
 def download_links(html: str, base: str) -> list:
+    """Download targets on one page.
+
+    The store sends downloads through /go?u=<url-encoded target>, so the real
+    target is inside the query string; checking the raw href would check the
+    redirector and miss a dead download.
+    """
     found = []
     for href in HREF_RE.findall(html):
         link = href.strip()
         if not link or link.startswith("#") or link.startswith("mailto:"):
             continue
         low = link.lower()
+        if "/go?u=" in low:
+            raw = link.split("/go?u=", 1)[1].split("&", 1)[0]
+            target = urllib.parse.unquote(raw)
+            if target.startswith("http"):
+                found.append(target)
+            continue
         if any(hint in low for hint in DOWNLOAD_HINTS):
             found.append(urllib.parse.urljoin(base, link))
     return found
