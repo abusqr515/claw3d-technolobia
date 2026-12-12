@@ -40,6 +40,15 @@ const toRow = (record: Record<string, unknown>): TaskRow | null => {
   };
 };
 
+// Seeded demo rows are not work: a row titled "اعمل مهمة اسمها ..." never
+// reaches the board, neither on first load nor from a live insert.
+const PLACEHOLDER_TITLE = /اعمل مهمة اسمها|^مهمة اسمها/;
+const isPlaceholder = (title: string | null) => {
+  const text = (title ?? "").trim();
+  if (!text) return true;
+  return PLACEHOLDER_TITLE.test(text);
+};
+
 export function OfficeTasksLivePanel() {
   const [tasks, setTasks] = useState<TaskRow[]>([]);
   const [state, setState] = useState<RealtimeState>("connecting");
@@ -53,7 +62,7 @@ export function OfficeTasksLivePanel() {
       const res = await fetch("/api/office/tasks", { cache: "no-store" });
       if (!res.ok) return;
       const data = (await res.json()) as { tasks?: TaskRow[] };
-      const rows = Array.isArray(data.tasks) ? data.tasks : [];
+      const rows = (Array.isArray(data.tasks) ? data.tasks : []).filter((row) => !isPlaceholder(row.title));
       seen.current = new Set(rows.map((row) => row.id));
       setTasks(rows);
     } catch {
@@ -71,7 +80,7 @@ export function OfficeTasksLivePanel() {
       onChange: (change: OfficeChange) => {
         const row = toRow(change.record);
         setLastEventAt(Date.now());
-        if (!row) return;
+        if (!row || isPlaceholder(row.title)) return;
         setTasks((current) => {
           const without = current.filter((item) => item.id !== row.id);
           if (change.type === "DELETE") return without;
