@@ -21,6 +21,9 @@ type AgentRow = Record<string, unknown>;
 type TaskRow = Record<string, unknown>;
 type ApprovalRow = {
   id: string;
+  task_id: string;
+  result_id: string;
+  attempt: number;
   agent_code?: string | null;
   action_type?: string | null;
   summary?: string | null;
@@ -231,14 +234,18 @@ function useTween(target: number, ms = 500): number {
 }
 
 export default function OfficeControlPage() {
+  // Hold legacy callers until a future verified profile makes non-isolated mode explicit.
+  const isolated = true;
   const [agents, setAgents] = useState<AgentRow[]>([]);
   const [tasks, setTasks] = useState<TaskRow[]>([]);
   const [rows, setRows] = useState<ApprovalRow[]>([]);
+  const reviewKeys = useRef(new Map<string,string>());
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [selected, setSelected] = useState("");
   const [title, setTitle] = useState("");
   const [sending, setSending] = useState(false);
+  const [work, setWork] = useState<{open:number;waiting:number;byStatus:Record<string,number>} | null>(null);
   const [updated, setUpdated] = useState("");
   const [coordOpen, setCoordOpen] = useState(0);
   const [commands, setCommands] = useState<Array<{ id: string; kind: string; ok: boolean; summary: string; at: string }>>([]);
@@ -262,6 +269,7 @@ export default function OfficeControlPage() {
     let alive = true;
     const pull = async () => {
       try {
+        if (isolated) return;
         const res = await fetch("/api/office/brief", { cache: "no-store" });
         if (!res.ok) return;
         const data = (await res.json()) as {
@@ -298,28 +306,25 @@ export default function OfficeControlPage() {
   }, []);
 
   const load = useCallback(async () => {
+    const clearWork = () => { setAgents([]); setTasks([]); setRows([]); setWork(null); setUpdated(""); };
     try {
-      const [stateRes, approvalRes, inboxRes, execRes] = await Promise.all([
-        fetch("/api/office/state", { cache: "no-store" }),
-        fetch("/api/office/needs-you", { cache: "no-store" }),
-        fetch("/api/office/agent-inbox", { cache: "no-store" }),
-        fetch("/api/office/exec-command", { cache: "no-store" }),
+      const [snapshot, inboxRes, execRes] = await Promise.all([
+        fetch("/api/office/work-state", { cache: "no-store" }).catch(() => null),
+        (isolated ? null : fetch("/api/office/agent-inbox", { cache: "no-store" }).catch(() => null)),
+        (isolated ? null : fetch("/api/office/exec-command", { cache: "no-store" }).catch(() => null)),
       ]);
-      if (stateRes.ok) {
-        const data = (await stateRes.json()) as { agents?: AgentRow[]; tasks?: TaskRow[] };
-        if (Array.isArray(data.agents)) setAgents(data.agents);
-        if (Array.isArray(data.tasks)) setTasks(data.tasks);
-        setUpdated(new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }));
-      }
-      if (approvalRes.ok) {
-        const data = (await approvalRes.json()) as { rows?: ApprovalRow[] };
-        setRows(Array.isArray(data.rows) ? data.rows : []);
-      }
-      if (inboxRes.ok) {
+      if (snapshot?.ok) {
+        const data = await snapshot.json() as { available: boolean; agents: AgentRow[]; tasks: TaskRow[]; rows: ApprovalRow[]; counts: {open:number;waiting:number;byStatus:Record<string,number>} };
+        if (data.available) {
+          setAgents(data.agents); setTasks(data.tasks); setRows(data.rows); setWork(data.counts);
+          setUpdated(new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }));
+        } else clearWork();
+      } else clearWork();
+      if (inboxRes?.ok) {
         const data = (await inboxRes.json()) as { count?: number };
         setCoordOpen(typeof data.count === "number" ? data.count : 0);
       }
-      try {
+      if (!isolated) try {
         const syncRes = await fetch("/api/office/engine-sync", { cache: "no-store" });
         if (syncRes.ok) {
           const sync = (await syncRes.json()) as { last?: { at?: string } };
@@ -329,12 +334,12 @@ export default function OfficeControlPage() {
       } catch {
         /* العمر بيسيب آخر قيمة معروفة بدل ما يتصفر */
       }
-      if (execRes.ok) {
+      if (execRes?.ok) {
         const data = (await execRes.json()) as { recent?: Array<{ id: string; kind: string; ok: boolean; summary: string; at: string }> };
         setCommands(Array.isArray(data.recent) ? data.recent.slice(0, 5) : []);
       }
     } catch {
-      /* keep the last good read instead of blanking the screen */
+      clearWork();
     }
   }, []);
 
@@ -342,9 +347,9 @@ export default function OfficeControlPage() {
     void load();
     const poll = setInterval(load, 8000);
     const sync = setInterval(() => {
-      void fetch("/api/office/engine-sync", { method: "POST", cache: "no-store" }).catch(() => undefined);
+      if (!isolated) void fetch("/api/office/engine-sync", { method: "POST", cache: "no-store" }).catch(() => undefined);
     }, 60000);
-    void fetch("/api/office/engine-sync", { method: "POST", cache: "no-store" }).catch(() => undefined);
+    if (!isolated) void fetch("/api/office/engine-sync", { method: "POST", cache: "no-store" }).catch(() => undefined);
     const tick = setInterval(() => {
       setClock(new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
     }, 1000);
@@ -444,16 +449,21 @@ export default function OfficeControlPage() {
   );
 
   const decide = useCallback(
-    async (id: string, decision: "approve" | "reject") => {
+    async (row: ApprovalRow, decision: "approve" | "reject") => {
+      const {id,task_id,result_id,attempt}=row;
+      const fingerprint=JSON.stringify([id,task_id,result_id,attempt,decision]);
+      let idempotency_key=reviewKeys.current.get(fingerprint);
+      if (!idempotency_key) { idempotency_key=crypto.randomUUID(); reviewKeys.current.set(fingerprint,idempotency_key); }
       setBusy(id);
       setNote("");
       try {
-        const res = await fetch("/api/office/needs-you", {
+        const res = await fetch("/api/office/work-review", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id, decision }),
+          body: JSON.stringify({ id, task_id, result_id, attempt, decision, idempotency_key }),
         });
-        if (!res.ok) setNote("القرار ماوصلش للقاعدة — جرّب تاني");
+        if (res.status === 409) { setNote("النتيجة اتغيّرت أو لم تُسلّم للمراجعة. لم يتسجل قرار."); await load(); }
+        else if (!res.ok) setNote("لم يتأكد تسجيل القرار. لا تعتبره منفذًا.");
         else {
           setNote(decision === "approve" ? "القرار اتكتب في القاعدة" : "الرفض اتكتب في القاعدة");
           await load();
@@ -468,7 +478,7 @@ export default function OfficeControlPage() {
   );
 
   const assign = useCallback(async () => {
-    if (!selected || title.trim().length < 2) return;
+    if (isolated || !selected || title.trim().length < 2) return;
     setSending(true);
     setNote("");
     try {
@@ -494,12 +504,12 @@ export default function OfficeControlPage() {
   // أرقام الكروت من مصدر واحد بس: البريف المقيس من الصفوف الحقيقية.
   // لو البريف لسه مجاش، الشاشة بتقول «—» بدل ما تعرض رقم من مصدر تاني.
   const running = brief ? brief.working : null;
-  const waiting = brief ? brief.waiting : null;
-  const opened = brief ? brief.open : null;
+  const waiting = work?.waiting ?? null;
+  const opened = work?.open ?? null;
   // الرقم الكبير = المهام المفتوحة المتميزة. تحته صفوف القاعدة قبل الدمج
   // (مش مخفية)، وتحتها التفكيك بالحالة.
-  const openRowCount = brief ? brief.openRows : null;
-  const openByStatus = brief ? brief.byStatus : {};
+  const openRowCount = work?.open ?? null;
+  const openByStatus = work?.byStatus ?? {};
   // «في المكتب» = أصحاب الكراسي (نفس اللي المحرك بيستقبله في agents).
   // تحته كل صفوف agents_state، والفرق هو وكلاء المهام الداخلية.
   const seatCount = brief ? brief.seats : null;
@@ -526,7 +536,7 @@ export default function OfficeControlPage() {
               style={snapAgeMin !== null && snapAgeMin > 5 ? { background: "#f7c25a" } : undefined}
             />
             {snapAgeMin === null
-              ? "قراءة حية"
+              ? (updated ? "حالة من قاعدة الاختبار" : "القراءة غير متاحة")
               : snapAgeMin <= 5
                 ? "قراءة حية"
                 : `آخر تحديث من ${ar(snapAgeMin)} دقيقة`}
@@ -534,10 +544,10 @@ export default function OfficeControlPage() {
         </div>
       </header>
 
-      <VoiceBar
+      {isolated ? <p className="hud-panel relative z-10 mt-3 p-3">الصوت والمستشار غير متاحين في هذه البيئة</p> : <VoiceBar
         onAction={() => void load()}
         onGo={(page) => router.push(page === "advisor" ? "/advisor-live" : "/office-wa")}
-      />
+      />}
 
       <section className="relative z-10 mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
         {(
@@ -558,7 +568,7 @@ export default function OfficeControlPage() {
               value: opened,
               tone: "#c9a6f0",
               sub: openRowCount === null ? null : `${ar(openRowCount)} صف في القاعدة`,
-              sub2: `${ar(openByStatus.Ready ?? 0)} جاهزة · ${ar(openByStatus.In_Progress ?? 0)} شغّالة · ${ar(openByStatus.Waiting_Approval ?? 0)} موافقة`,
+              sub2: work ? `${ar(openByStatus.ready ?? 0)} جاهزة · ${ar(openByStatus.in_progress ?? 0)} شغّالة · ${ar(openByStatus.waiting_approval ?? 0)} موافقة` : undefined,
             },
           ] as { label: string; value: number | null; tone: string; sub?: string | null; sub2?: string }[]
         ).map((tile) => (
@@ -573,7 +583,7 @@ export default function OfficeControlPage() {
         ))}
       </section>
 
-      <SalesBlock />
+      {isolated ? <p className="hud-panel relative z-10 mt-3 p-3">مصادر المبيعات غير متاحة في هذه البيئة</p> : <SalesBlock />}
 
       <svg className="hud-links" viewBox="0 0 390 40" preserveAspectRatio="none" aria-hidden="true">
         <path d="M195 0 L60 40" />
@@ -620,9 +630,11 @@ export default function OfficeControlPage() {
       <section className="relative z-10 mt-4">
         <div className="mb-2 flex items-center justify-between">
           <h2 className="hud-section text-[12px] font-bold">مستني موافقتك</h2>
-          <span className="text-[10px] text-[#4f7fa8]">{ar(rows.length)} طلب</span>
+          <span className="text-[10px] text-[#4f7fa8]">{work ? `${ar(rows.length)} طلب` : "غير متاح"}</span>
         </div>
-        {rows.length === 0 ? (
+        {!work ? (
+          <p className="hud-panel px-2 py-3 text-center text-[11px] text-[#4f7fa8]">تعذّرت قراءة حالة المهام والموافقات</p>
+        ) : rows.length === 0 ? (
           <p className="hud-panel px-2 py-3 text-center text-[11px] text-[#4f7fa8]">مفيش طلبات معلقة</p>
         ) : (
           rows.map((row) => {
@@ -642,7 +654,7 @@ export default function OfficeControlPage() {
                   <button
                     type="button"
                     disabled={busy === row.id}
-                    onClick={() => void decide(row.id, "approve")}
+                    onClick={() => void decide(row, "approve")}
                     className="hud-btn hud-btn-go flex-1 py-[7px] text-[12px] font-bold disabled:opacity-40"
                   >
                     موافقة
@@ -650,7 +662,7 @@ export default function OfficeControlPage() {
                   <button
                     type="button"
                     disabled={busy === row.id}
-                    onClick={() => void decide(row.id, "reject")}
+                    onClick={() => void decide(row, "reject")}
                     className="hud-btn hud-btn-stop flex-1 py-[7px] text-[12px] font-bold disabled:opacity-40"
                   >
                     رفض
@@ -740,11 +752,11 @@ export default function OfficeControlPage() {
           />
           <button
             type="button"
-            disabled={sending || !selected || title.trim().length < 2}
+            disabled={isolated || sending || !selected || title.trim().length < 2}
             onClick={() => void assign()}
             className="hud-btn hud-btn-go mt-2 w-full py-[7px] text-[12px] font-bold disabled:opacity-40"
           >
-            {sending ? "بيوزّع…" : "وزّع"}
+            {isolated ? "الإسناد غير متاح في هذه البيئة" : sending ? "بيوزّع…" : "وزّع"}
           </button>
         </div>
       </section>

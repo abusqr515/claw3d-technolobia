@@ -2,6 +2,7 @@ const http = require("node:http");
 const https = require("node:https");
 const next = require("next");
 
+const { disabled, gateDecision, shouldIsolate } = require("./isolation-policy");
 const { createAccessGate } = require("./access-gate");
 const { createGatewayProxy } = require("./gateway-proxy");
 const { assertPublicHostAllowed, resolveHosts } = require("./network-policy");
@@ -65,6 +66,8 @@ const generateHttpsCert = async () => {
 
 async function main() {
   const dev = process.argv.includes("--dev");
+  const isolated = shouldIsolate(process.env);
+  if (isolated) process.env.OFFICE_ISOLATED_STAGING = "1";
   const useHttps = process.argv.includes("--https") || process.env.HTTPS === "true";
   const hostnames = Array.from(new Set(resolveHosts(process.env)));
   const hostname = hostnames[0] ?? "127.0.0.1";
@@ -90,7 +93,7 @@ async function main() {
 
   // Fail loudly at boot: a deployed office pointed at a loopback upstream can
   // never connect, and retrying every few seconds only hides the mistake.
-  if (String(process.env.NODE_ENV || "").trim() === "production") {
+  if (!isolated && String(process.env.NODE_ENV || "").trim() === "production") {
     const bootUpstream = loadUpstreamGatewaySettings(process.env);
     if (!bootUpstream.url || isLoopbackGatewayUrl(bootUpstream.url)) {
       console.error(
@@ -119,6 +122,7 @@ async function main() {
   await app.prepare();
   const handleUpgrade = app.getUpgradeHandler();
   const handleServerUpgrade = (req, socket, head) => {
+    if (isolated) { socket.destroy(); return; }
     if (resolvePathname(req.url) === "/api/gateway/ws") {
       proxy.handleUpgrade(req, socket, head);
       return;
@@ -154,6 +158,11 @@ async function main() {
     if (resolvePathname(req.url) === "/healthz") {
       if (healthz(req, res)) return;
     }
+    if (isolated && !gateDecision(req.url, req.method)) {
+      res.writeHead(503, {"Content-Type":"application/json; charset=utf-8", "Cache-Control":"no-store"});
+      res.end(JSON.stringify(disabled));return;
+    }
+    if (isolated) res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'");
     if (await accessGate.handleHttp(req, res)) return;
     handle(req, res);
   };
@@ -202,11 +211,13 @@ async function main() {
 
     // جسر الأوامر: المكتب يسحب أوامر المحرك وينفذها على قاعدته (صفر أسرار مشتركة).
     try {
+      if (!isolated) {
       const bridge = require("./office-bridge");
       bridge.start({
         localBase: `http://127.0.0.1:${port}`,
         token: String(process.env.STUDIO_ACCESS_TOKEN || "").trim(),
       });
+      }
     } catch (error) {
       console.warn(`[office-bridge] not started: ${String(error).slice(0, 80)}`);
     }

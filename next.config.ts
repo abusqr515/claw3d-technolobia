@@ -22,7 +22,7 @@ const securityHeaders = [
       // connect-src is intentionally broad: gateway URLs are user-configured
       // at runtime and cannot be enumerated at build time.
       // Restrict further when a fixed deployment target is known.
-      "connect-src 'self' ws: wss: http: https:",
+      (process.env.OFFICE_ISOLATED_STAGING === '1' || process.env.RENDER_GIT_BRANCH === 'staging') ? "connect-src 'self'" : "connect-src 'self' ws: wss: http: https:",
       "media-src 'self' blob: data: http: https:",
       "worker-src 'self' blob:",
       "object-src 'none'",
@@ -59,6 +59,7 @@ if (process.env.NODE_ENV === "production") {
 }
 
 const nextConfig: NextConfig = {
+  devIndicators: false,
   turbopack: {
     root: path.resolve(__dirname),
   },
