@@ -164,6 +164,8 @@ const { verifyOAuthSession: verifyGateCookie } = require("./oauth-session");
     if (resolvePathname(req.url) === "/healthz") {
       if (healthz(req, res)) return;
     }
+    // Agent path: keyed inside the route itself, not part of the session gate.
+    if (resolvePathname(req.url) === "/healthz/agent-tasks") { handle(req, res); return; }
     if (await accessGate.handleHttp(req, res)) return;
     handle(req, res);
   };
