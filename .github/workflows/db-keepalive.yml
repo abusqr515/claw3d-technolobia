@@ -34,7 +34,7 @@ jobs:
           stamp="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           echo "heartbeat $stamp"
 
-          body="$(curl -sS --max-time 30 -X POST "$SUPABASE_URL/rest/v1/keepalive" \
+          body="$(curl -sS --max-time 30 --retry 4 --retry-delay 5 --retry-connrefused --retry-all-errors -X POST "$SUPABASE_URL/rest/v1/keepalive" \
             -H "apikey: $SUPABASE_KEY" \
             -H "Authorization: Bearer $SUPABASE_KEY" \
             -H "Content-Type: application/json" \
