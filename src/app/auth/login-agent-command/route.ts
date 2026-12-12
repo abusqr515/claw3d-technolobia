@@ -1,0 +1,238 @@
+import { NextResponse } from "next/server";
+
+/**
+ * Keyed machine path: the office command reader.
+ *
+ * One reader, one job. It claims the oldest unread owner command from the
+ * office message bus (agent_messages, type owner_command), runs it, writes a
+ * result row back onto the same bus, and marks the command done. A command
+ * with no result row did not run.
+ *
+ * Only read-only commands are wired. Anything else answers "not supported yet"
+ * with a result row that says so, instead of pretending.
+ */
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const dbUrl = () => String(process.env.SUPABASE_URL ?? "").trim().replace(/\/+$/, "");
+const dbKey = () => String(process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
+const agentKey = () => String(process.env.OFFICE_AGENT_KEY ?? "").trim();
+
+const headers = (extra: Record<string, string> = {}) => ({
+  apikey: dbKey(),
+  Authorization: `Bearer ${dbKey()}`,
+  "Accept-Profile": "office",
+  "Content-Profile": "office",
+  "Content-Type": "application/json",
+  ...extra,
+});
+
+const noStore = { "Cache-Control": "no-store" } as const;
+
+const keyMatches = (given: string, expected: string) => {
+  if (!given || !expected || given.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < given.length; i += 1) diff |= given.charCodeAt(i) ^ expected.charCodeAt(i);
+  return diff === 0;
+};
+
+const deny = (request: Request) => {
+  const expected = agentKey();
+  if (!expected) return NextResponse.json({ error: "agent path is not configured" }, { status: 503, headers: noStore });
+  if (!keyMatches(String(request.headers.get("x-office-agent-key") ?? ""), expected)) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401, headers: noStore });
+  }
+  if (!dbUrl() || !dbKey()) return NextResponse.json({ error: "office database is not configured" }, { status: 500, headers: noStore });
+  return null;
+};
+
+type BusRow = {
+  id: number;
+  from_agent: string;
+  to_agent: string;
+  message_type: string;
+  payload: Record<string, unknown> | null;
+  status: string | null;
+  created_at: string;
+  in_reply_to: number | null;
+};
+
+/** Arabic text arrives with tatweel, diacritics and mixed spacing; compare on letters only. */
+const normalizeArabic = (value: string) =>
+  value
+    .replace(/[\u064B-\u0652\u0640]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const readJson = async <T,>(res: Response): Promise<T | null> => {
+  try {
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+};
+
+/** Everything the owner means by "stopped": work that is not moving, and approvals waiting on him. */
+const answerWhatIsStopped = async (): Promise<{ ok: boolean; output: string; numbers: Record<string, unknown> }> => {
+  const tasksRes = await fetch(
+    `${dbUrl()}/rest/v1/office_tasks?select=status,created_at&is_test=eq.false&status=neq.Done&order=created_at.asc&limit=1000`,
+    { headers: headers(), cache: "no-store" },
+  );
+  if (!tasksRes.ok) {
+    const detail = (await tasksRes.text()).replace(/\s+/g, " ").slice(0, 160);
+    return { ok: false, output: `مش عارف أقرا المهام: ${detail}`, numbers: {} };
+  }
+  const tasks = (await readJson<{ status: string | null; created_at: string }[]>(tasksRes)) ?? [];
+  const byStatus: Record<string, number> = {};
+  for (const task of tasks) {
+    const key = String(task.status ?? "Unknown");
+    byStatus[key] = (byStatus[key] ?? 0) + 1;
+  }
+
+  const approvalsRes = await fetch(
+    `${dbUrl()}/rest/v1/approval_requests?select=id,status,meta&status=eq.Pending&limit=200`,
+    { headers: headers(), cache: "no-store" },
+  );
+  let pendingApprovals = 0;
+  if (approvalsRes.ok) {
+    const rows = (await readJson<{ meta?: { is_test?: boolean } | null }[]>(approvalsRes)) ?? [];
+    pendingApprovals = rows.filter((row) => (row.meta ?? {}).is_test !== true).length;
+  }
+
+  const order = ["Blocked", "Waiting_Approval", "In_Progress", "Ready", "Backlog"];
+  const parts = order
+    .filter((status) => (byStatus[status] ?? 0) > 0)
+    .map((status) => `${byStatus[status]} ${status}`);
+  const extra = Object.keys(byStatus)
+    .filter((status) => !order.includes(status))
+    .map((status) => `${byStatus[status]} ${status}`);
+
+  const oldest = tasks[0]?.created_at ? new Date(tasks[0].created_at) : null;
+  const ageDays = oldest ? Math.max(0, Math.floor((Date.now() - oldest.getTime()) / 86_400_000)) : 0;
+
+  const output = [
+    `واقف ${tasks.length} مهمة${parts.length || extra.length ? ` (${[...parts, ...extra].join("، ")})` : ""}`,
+    `موافقات مستنية ${pendingApprovals}`,
+    oldest ? `أقدمهم ${ageDays} يوم` : "مفيش حاجة قديمة",
+  ].join(" · ");
+
+  return {
+    ok: true,
+    output,
+    numbers: { open_tasks: tasks.length, by_status: byStatus, pending_approvals: pendingApprovals, oldest_days: ageDays },
+  };
+};
+
+const writeResult = async (commandId: number, commandText: string, ok: boolean, output: string, numbers: Record<string, unknown>) => {
+  const res = await fetch(`${dbUrl()}/rest/v1/agent_messages`, {
+    method: "POST",
+    headers: headers({ Prefer: "return=representation" }),
+    body: JSON.stringify({
+      from_agent: "OFFICE",
+      to_agent: "OWNER",
+      message_type: "command_result",
+      payload: { command_id: commandId, command: commandText, ok, output, numbers },
+      status: "Sent",
+      in_reply_to: commandId,
+    }),
+  });
+  if (!res.ok) {
+    const detail = (await res.text()).replace(/\s+/g, " ").slice(0, 160);
+    return { written: false, detail, row: null as BusRow | null };
+  }
+  const rows = (await readJson<BusRow[]>(res)) ?? [];
+  return { written: rows.length > 0, detail: "", row: rows[0] ?? null };
+};
+
+const setCommandStatus = async (commandId: number, from: string, to: string) => {
+  const res = await fetch(`${dbUrl()}/rest/v1/agent_messages?id=eq.${commandId}&status=eq.${from}`, {
+    method: "PATCH",
+    headers: headers({ Prefer: "return=representation" }),
+    body: JSON.stringify({ status: to }),
+  });
+  const rows = res.ok ? (await readJson<BusRow[]>(res)) ?? [] : [];
+  return rows.length > 0;
+};
+
+export async function GET(request: Request) {
+  const denied = deny(request);
+  if (denied) return denied;
+  const url = new URL(request.url);
+  const limit = Math.min(Math.max(Number(url.searchParams.get("limit") ?? 10) || 10, 1), 50);
+  const res = await fetch(
+    `${dbUrl()}/rest/v1/agent_messages?select=id,from_agent,to_agent,message_type,payload,status,created_at,in_reply_to&message_type=eq.command_result&order=id.desc&limit=${limit}`,
+    { headers: headers(), cache: "no-store" },
+  );
+  if (!res.ok) {
+    const detail = (await res.text()).replace(/\s+/g, " ").slice(0, 160);
+    return NextResponse.json({ error: `read failed: ${detail}` }, { status: 502, headers: noStore });
+  }
+  const rows = (await readJson<BusRow[]>(res)) ?? [];
+  return NextResponse.json({ ok: true, count: rows.length, rows }, { headers: noStore });
+}
+
+export async function POST(request: Request) {
+  const denied = deny(request);
+  if (denied) return denied;
+
+  const claimRes = await fetch(
+    `${dbUrl()}/rest/v1/agent_messages?select=id,from_agent,to_agent,message_type,payload,status,created_at,in_reply_to&message_type=eq.owner_command&status=eq.Unread&order=id.asc&limit=1`,
+    { headers: headers(), cache: "no-store" },
+  );
+  if (!claimRes.ok) {
+    const detail = (await claimRes.text()).replace(/\s+/g, " ").slice(0, 160);
+    return NextResponse.json({ ok: false, error: `read commands failed: ${detail}` }, { status: 502, headers: noStore });
+  }
+  const pending = (await readJson<BusRow[]>(claimRes)) ?? [];
+  if (pending.length === 0) {
+    return NextResponse.json({ ok: true, handled: 0, note: "no unread owner command" }, { headers: noStore });
+  }
+
+  const command = pending[0];
+  // Claim it before running: the update only lands if the row is still Unread,
+  // so two readers can never run the same command twice.
+  const claimed = await setCommandStatus(command.id, "Unread", "Running");
+  if (!claimed) {
+    return NextResponse.json({ ok: true, handled: 0, note: `command ${command.id} was claimed by another reader` }, { headers: noStore });
+  }
+
+  const commandText = String((command.payload ?? {}).text ?? "").trim();
+  const normalized = normalizeArabic(commandText);
+
+  let result: { ok: boolean; output: string; numbers: Record<string, unknown> };
+  if (/واقف|معلق|متوقف/.test(normalized) || /what.*(stopped|blocked|stuck)/i.test(commandText)) {
+    result = await answerWhatIsStopped();
+  } else {
+    result = { ok: false, output: "الأمر ده مش مدعوم بعد", numbers: {} };
+  }
+
+  const written = await writeResult(command.id, commandText, result.ok, result.output, result.numbers);
+  const finished = written.written ? await setCommandStatus(command.id, "Running", "Done") : false;
+
+  if (!written.written) {
+    await setCommandStatus(command.id, "Running", "Unread");
+    return NextResponse.json(
+      { ok: false, handled: 1, command_id: command.id, error: `result row was not stored: ${written.detail}` },
+      { status: 502, headers: noStore },
+    );
+  }
+
+  return NextResponse.json(
+    {
+      ok: true,
+      handled: 1,
+      command_id: command.id,
+      command: commandText,
+      result_ok: result.ok,
+      output: result.output,
+      numbers: result.numbers,
+      result_message_id: written.row?.id ?? null,
+      command_closed: finished,
+    },
+    { headers: noStore },
+  );
+}
