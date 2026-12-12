@@ -123,7 +123,7 @@ def main() -> int:
     )
 
     print(f"rows today={len(todays)} silent={silent} broken={broken} unknown={unknown} decision={slug}")
-    answer = post({"title": title, "assignedAgent": AGENT, "status": "Done", "source": source})
+    answer = post({"title": title, "assignedAgent": AGENT, "status": "Done", "source": source, "metric": "broken_links_reported", "measuredNumber": broken})
     print(f"office answer: {answer}")
     if not answer.get("ok") or not answer.get("verified"):
         print("::error::the office did not confirm the row")
