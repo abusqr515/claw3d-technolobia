@@ -25,14 +25,35 @@ curl -sS https://technolobia-hub.pages.dev/articles | grep -o 'href="/articles/[
 
 الصفحة الرئيسية كذلك: صفر لينك للخمسة.
 
-### (ب) سايت ماب hub — اتحدّث في رفعة 02:10، يتأكد إن التوليد تلقائي
+### (ب) سايت ماب hub — اتحدّث في رفعة 02:10
 ```
 curl -sS https://technolobia-hub.pages.dev/sitemap.xml | grep -o '<loc>' | wc -l
 ```
-→ **96** الساعة 00:32 → **101** الساعة 02:31 بعد الرفعة (6 `<loc>` مضافين، 1 متشال). الرئيس ذكر قبل كده إن 4 صفحات كانت ناقصة من الماب.
+→ **96** الساعة 00:32 → **101** الساعة 02:31 بعد الرفعة (6 `<loc>` مضافين، 1 متشال).
 
-### (ج) سايت ماب services — مفتوح
-الرئيس ذكر إن **6 صفحات ذهب/فضة ناقصة** من ماب services. **مش مقيس مني** — يحتاج تأكيد بالرقم.
+الرئيس ذكر إن 4 مسارات لسه برّه الماب: `/pricing` و٣ `/menu/demo-*`. **القياس بيقول حاجة تانية، ومكتوبة زي ما هي:**
+```
+curl -sS -o /dev/null -D - https://technolobia-hub.pages.dev/pricing      # 301 -> https://technolobia-services.pages.dev/pricing
+```
+`/pricing` على hub = **301** لصفحة **موجودة** في ماب services، فمش صفحة ناقصة من الماب — دي إحالة.
+```
+curl -sS -o /dev/null -w '%{http_code}' https://technolobia-hub.pages.dev/menu/demo-1   # 404
+curl -sS -o /dev/null -w '%{http_code}' https://technolobia-services.pages.dev/menu/demo-1  # 404
+```
+التلاتة `/menu/demo-1..3` بترجّع **404 على المضيفين الاتنين**، ومفيش صفحة على hub أو services بتوصلها. يعني مش «صفحات برّه الماب» — دي مسارات مش موجودة أصلًا. محتاجة الـURL الصح قبل ما تتسجل.
+
+### (ج) سايت ماب services — مفتوح (مقيس)
+```
+curl -sS https://technolobia-services.pages.dev/sitemap.xml | grep -o '<loc>' | wc -l          # 304
+curl -sS https://technolobia-services.pages.dev/sitemap.xml | grep -o '<loc>[^<]*/gold/[^<]*</loc>' | wc -l   # 11
+```
+الماب فيه **11** مسار `/gold/`، والموجود فعلًا على اللايف **17**. **الستة الناقصة كلها بترجّع 200:**
+```
+for s in karat-22 karat-24 kilo ounce silver silver-kilo; do
+  printf '%s ' "$s"; curl -sS -o /dev/null -w '%{http_code}\n' "https://technolobia-services.pages.dev/gold/$s/"
+done
+```
+→ `200 200 200 200 200 200`
 
 **الإصلاح:** مولّد واحد بيقرأ ملفات المحتوى الفعلية ويطلّع منه السايت ماب والفهرس. أي قايمة متكتبة بالإيد تتشال.
 
