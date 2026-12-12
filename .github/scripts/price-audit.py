@@ -37,6 +37,12 @@ PRICES_JSON = os.environ.get("PRICES_JSON", "https://technolobia-services.pages.
 ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
 # Only real price fields count as "known"; dates and notes in the file are not prices.
 PRICE_FIELDS = ("price", "from", "short", "medium", "large", "extra_slide")
+# A hand-written price is only a price when it sits in a price sentence.
+CONTEXT_RE = re.compile(r"سعر|باقة|باقات|يبدأ من|تبدأ من|تبدأ بـ|يبدأ بـ|تكلفة|السعر")
+CONTEXT_WINDOW = 90
+# ...and when the number is inside the band of prices we actually charge.
+PRICE_MIN = 50
+PRICE_MAX = 5000
 # Paths whose numbers are not hand-written prices.
 EXEMPT_RE = re.compile(r"/(gold|samples|articles)(/|$)|/egp/|calc|convert|محول|حاسب")
 
@@ -133,7 +139,16 @@ def main() -> int:
             errors += 1
             print(f"page error {page}: {error}")
             continue
-        stray = [m for m in PRICE_RE.findall(html) if to_int(m) not in known]
+        stray = []
+        for match in PRICE_RE.finditer(html):
+            value = to_int(match.group(1))
+            if value in known or not (PRICE_MIN <= value <= PRICE_MAX):
+                continue
+            start = max(0, match.start() - CONTEXT_WINDOW)
+            window = html[start:match.end() + CONTEXT_WINDOW]
+            if not CONTEXT_RE.search(window):
+                continue
+            stray.append(match.group(1))
         if stray:
             with_price += 1
             mentions += len(stray)
