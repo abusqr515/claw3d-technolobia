@@ -9,10 +9,12 @@ name: office agent - command reader (keyed path)
 # a command to be picked up within minutes, not within seconds.
 
 
-# The schedule is off until the result row can be written: every run would end
-# red on the same database check (23514) and that is noise, not work. Manual
-# dispatch only until the constraint text is known.
+# The schedule is on: the reader discovers the bus rules at runtime instead of
+# assuming them. A refused write comes back in the run log with the database's
+# own error text, and the command stays unanswered until a write goes through.
 on:
+  schedule:
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 
