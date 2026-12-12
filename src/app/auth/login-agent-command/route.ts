@@ -127,14 +127,14 @@ const answerWhatIsStopped = async (): Promise<{ ok: boolean; output: string; num
   };
 };
 
-const writeResult = async (fromAgent: string, commandId: number, commandText: string, ok: boolean, output: string, numbers: Record<string, unknown>) => {
+const writeResult = async (fromAgent: string, messageType: string, commandId: number, commandText: string, ok: boolean, output: string, numbers: Record<string, unknown>) => {
   const res = await fetch(`${dbUrl()}/rest/v1/agent_messages`, {
     method: "POST",
     headers: headers({ Prefer: "return=representation" }),
     body: JSON.stringify({
       from_agent: fromAgent,
       to_agent: "OWNER",
-      message_type: "command_result",
+      message_type: messageType,
       payload: { command_id: commandId, command: commandText, ok, output, numbers, reader: "office-command-reader" },
       status: "Sent",
       in_reply_to: commandId,
@@ -236,18 +236,23 @@ export async function POST(request: Request) {
   for (const code of ["E01", String(command.to_agent ?? "").trim(), "W01", "OWNER"]) {
     if (code && !candidates.includes(code)) candidates.push(code);
   }
-  let written: { written: boolean; detail: string; row: BusRow | null } = { written: false, detail: "no sender accepted", row: null };
+  let written: { written: boolean; detail: string; row: BusRow | null } = { written: false, detail: "no row shape accepted", row: null };
   let usedSender = "";
+  let usedType = "";
   const rejections: Record<string, string> = {};
   for (const sender of candidates) {
-    const attempt = await writeResult(sender, command.id, commandText, result.ok, result.output, result.numbers);
-    if (attempt.written) {
+    for (const type of ["reply", "note", "status", "agent_reply"]) {
+      const attempt = await writeResult(sender, type, command.id, commandText, result.ok, result.output, result.numbers);
+      if (attempt.written) {
+        written = attempt;
+        usedSender = sender;
+        usedType = type;
+        break;
+      }
+      rejections[`${sender}/${type}`] = attempt.detail;
       written = attempt;
-      usedSender = sender;
-      break;
     }
-    rejections[sender] = attempt.detail;
-    written = attempt;
+    if (written.written) break;
   }
 
   if (!written.written) {
@@ -268,6 +273,7 @@ export async function POST(request: Request) {
       numbers: result.numbers,
       result_message_id: written.row?.id ?? null,
       result_from: usedSender,
+      result_type: usedType,
     },
     { headers: noStore },
   );
