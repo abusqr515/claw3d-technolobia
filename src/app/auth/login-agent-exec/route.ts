@@ -201,6 +201,37 @@ const answerSeatRows = async (commandText: string): Promise<{ ok: boolean; outpu
   return { ok: true, output: `${agent}: ${output}`, numbers: { agent, rows: read.rows.length, newest_id: read.rows[0]?.id ?? null } };
 };
 
+/** «وزّع على E02: <العنوان>» — writes one task row on public.office_tasks, then
+ *  reads it back by id before it counts as done. A command that only claims it
+ *  assigned work is worth nothing. */
+const assignTask = async (commandText: string): Promise<{ ok: boolean; output: string; numbers: Record<string, unknown> }> => {
+  const seat = (commandText.match(/E\d{2}/i) ?? [""])[0].toUpperCase();
+  if (!seat) return { ok: false, output: "اكتب كود المقعد مع الأمر، مثال: وزّع على E02: راجع أسعار اليوم", numbers: { refused: true } };
+  const title = commandText.replace(/^[\s\S]*?E\d{2}\s*[:\-–—]?\s*/i, "").trim();
+  if (title.length < 5) return { ok: false, output: "الأمر ناقص عنوان المهمة. مثال: وزّع على E02: راجع أسعار اليوم", numbers: { seat, refused: true } };
+  const insertRes = await fetch(`${dbUrl()}/rest/v1/office_tasks`, {
+    method: "POST",
+    headers: publicHeaders({ Prefer: "return=representation" }),
+    body: JSON.stringify([{ title: title.slice(0, 200), assigned_agent: seat, status: "Ready", is_test: false }]),
+  });
+  if (!insertRes.ok) {
+    const detail = (await insertRes.text()).replace(/\s+/g, " ").slice(0, 400);
+    return { ok: false, output: `مش عارف أكتب المهمة: ${detail}`, numbers: { seat, insert_failed: true } };
+  }
+  const inserted = (await readJson<{ id?: string | number }[]>(insertRes)) ?? [];
+  const id = inserted[0]?.id;
+  if (!id) return { ok: false, output: "الإدخال رجع من غير صف", numbers: { seat, insert_failed: true } };
+  const readBack = await fetch(`${dbUrl()}/rest/v1/office_tasks?select=id,title,assigned_agent,status&id=eq.${id}`, { headers: publicHeaders(), cache: "no-store" });
+  const rows = readBack.ok ? ((await readJson<{ id: string | number; title: string; assigned_agent: string | null; status: string }[]>(readBack)) ?? []) : [];
+  if (rows.length === 0) return { ok: false, output: `الصف ${id} مش مقروء بعد الكتابة`, numbers: { seat, task_id: id, readback_failed: true } };
+  const row = rows[0];
+  return {
+    ok: true,
+    output: `اتوزّعت مهمة على ${String(row.assigned_agent ?? seat)} · صف #${row.id} · ${row.status} · ${String(row.title).slice(0, 80)}`,
+    numbers: { task_id: row.id, seat: row.assigned_agent ?? seat, status: row.status },
+  };
+};
+
 const writeResult = async (fromAgent: string, messageType: string, status: string, commandId: number, commandText: string, ok: boolean, output: string, numbers: Record<string, unknown>) => {
   const res = await fetch(`${dbUrl()}/rest/v1/agent_messages`, {
     method: "POST",
@@ -313,6 +344,8 @@ export async function POST(request: Request) {
     result = await answerWhoIsWorking();
   } else if (/اخر صفوف|صفوف مقعد/.test(normalized) || /last rows/i.test(commandText)) {
     result = await answerSeatRows(commandText);
+  } else if (/وزع|كلف|اسند/.test(normalized) || /assign/i.test(commandText)) {
+    result = await assignTask(commandText);
   } else if (/شغل مراجعه/.test(normalized) || /run publish review/i.test(commandText)) {
     result = {
       ok: false,
@@ -322,7 +355,7 @@ export async function POST(request: Request) {
   } else {
     result = {
       ok: false,
-      output: "الأمر ده مش في القايمة فمرفوض ومتسجل. المتاح: إيه اللي واقف · مين شغال · آخر صفوف E01 · شغّل مراجعة النشر (مقفول ببوابة موافقة).",
+      output: "الأمر ده مش في القايمة فمرفوض ومتسجل. المتاح: إيه اللي واقف · مين شغال · آخر صفوف E01 · وزّع على E02: <العنوان> · شغّل مراجعة النشر (مقفول ببوابة موافقة).",
       numbers: { refused: true, allowlist_miss: true },
     };
   }
