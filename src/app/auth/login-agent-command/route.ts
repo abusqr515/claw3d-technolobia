@@ -92,7 +92,7 @@ const readJson = async <T,>(res: Response): Promise<T | null> => {
 /** Everything the owner means by "stopped": work that is not moving, and approvals waiting on him. */
 const answerWhatIsStopped = async (): Promise<{ ok: boolean; output: string; numbers: Record<string, unknown> }> => {
   const tasksRes = await fetch(
-    `${dbUrl()}/rest/v1/office_tasks?select=status,created_at&is_test=eq.false&status=neq.Done&order=created_at.asc&limit=1000`,
+    `${dbUrl()}/rest/v1/office_tasks?select=status,created_at&is_test=eq.false&status=neq.Done&order=created_at.asc&limit=200`,
     { headers: publicHeaders(), cache: "no-store" },
   );
   if (!tasksRes.ok) {
@@ -140,82 +140,65 @@ const answerWhatIsStopped = async (): Promise<{ ok: boolean; output: string; num
   };
 };
 
-/** The office schema is not readable from outside, so column names are read from the
- *  row itself instead of assumed: a wrong guess here would answer with a lie. */
-type LooseRow = Record<string, unknown>;
+/** Named columns, a server-side filter and a hard limit. No `select=*`: on a
+ *  table that grows, reading every column of every row is what burns the read
+ *  budget (measured 12/12: ~550 rows per query from a loose read). */
+const TASK_COLUMNS = "id,title,status,created_at,assigned_agent,result_summary";
 
-const pickKey = (row: LooseRow, candidates: string[]): string | null => {
-  for (const candidate of candidates) {
-    if (Object.prototype.hasOwnProperty.call(row, candidate)) return candidate;
-  }
-  const found = Object.keys(row).find((key) => /agent|seat|assignee/i.test(key));
-  return found ?? null;
+type TaskRow = {
+  id?: string | number | null;
+  title?: string | null;
+  status?: string | null;
+  created_at?: string | null;
+  assigned_agent?: string | null;
+  result_summary?: string | null;
 };
 
-const readOfficeTasks = async (limit: number): Promise<{ ok: boolean; rows: LooseRow[]; detail: string }> => {
-  const res = await fetch(`${dbUrl()}/rest/v1/office_tasks?select=*&order=created_at.desc&limit=${limit}`, {
+const readTasks = async (query: string): Promise<{ ok: boolean; rows: TaskRow[]; detail: string }> => {
+  const res = await fetch(`${dbUrl()}/rest/v1/office_tasks?select=${TASK_COLUMNS}&${query}`, {
     headers: publicHeaders(),
     cache: "no-store",
   });
   if (!res.ok) {
-    const detail = (await res.text()).replace(/\s+/g, " ").slice(0, 200);
+    const detail = (await res.text()).replace(/\s+/g, " ").slice(0, 900);
     return { ok: false, rows: [], detail };
   }
-  const rows = (await readJson<LooseRow[]>(res)) ?? [];
+  const rows = (await readJson<TaskRow[]>(res)) ?? [];
   return { ok: true, rows, detail: "" };
 };
 
-/** «مين شغال»: which seat has work moving right now, read from the tasks table, not from a claim. */
+/** «مين شغال»: which seat has work moving right now, filtered by status on the server. */
 const answerWhoIsWorking = async (): Promise<{ ok: boolean; output: string; numbers: Record<string, unknown> }> => {
-  const read = await readOfficeTasks(500);
+  const read = await readTasks("status=eq.In_Progress&is_test=eq.false&order=created_at.desc&limit=50");
   if (!read.ok) return { ok: false, output: `مش عارف أقرا المهام: ${read.detail}`, numbers: { read_failed: true } };
-  const working = read.rows.filter((row) => {
-    const status = String(row.status ?? "");
-    return status === "In_Progress" || status === "In Progress";
-  });
-  const rows = working.length ? working : read.rows;
-  const key = read.rows.length ? pickKey(read.rows[0], ["assigned_agent", "agent_code", "agent", "assigned_to"]) : null;
-  if (!key) {
-    return {
-      ok: false,
-      output: `قريت ${read.rows.length} صف بس مفيش عمود بيقول مين شغال. الأعمدة: ${read.rows.length ? Object.keys(read.rows[0]).join("، ") : "مفيش صفوف"}`,
-      numbers: { rows: read.rows.length, agent_column: null },
-    };
-  }
   const byAgent: Record<string, number> = {};
-  for (const row of rows) {
-    const seat = String(row[key] ?? "بدون مقعد");
+  for (const row of read.rows) {
+    const seat = String(row.assigned_agent ?? "بدون مقعد");
     byAgent[seat] = (byAgent[seat] ?? 0) + 1;
   }
   const seats = Object.keys(byAgent).sort((a, b) => byAgent[b] - byAgent[a]);
   const output = seats.length
-    ? `شغال ${rows.length} صف على ${seats.length} مقعد: ${seats.slice(0, 8).map((seat) => `${seat} ${byAgent[seat]}`).join(" · ")}`
+    ? `شغال ${read.rows.length} صف على ${seats.length} مقعد: ${seats.map((seat) => `${seat} ${byAgent[seat]}`).join(" · ")}`
     : "مفيش صف شغال دلوقتي";
-  return { ok: true, output, numbers: { working_rows: rows.length, seats_working: seats.length, agent_column: key, by_agent: byAgent } };
+  return { ok: true, output, numbers: { working_rows: read.rows.length, seats_working: seats.length, by_agent: byAgent } };
 };
 
-/** «آخر صفوف مقعد»: the newest rows a seat wrote, so a spoken claim can be checked against them. */
+/** «آخر صفوف مقعد»: the newest rows one seat wrote, filtered by that seat on the server. */
 const answerSeatRows = async (commandText: string): Promise<{ ok: boolean; output: string; numbers: Record<string, unknown> }> => {
   const match = commandText.match(/E\d{2}/i);
   if (!match) return { ok: false, output: "اكتب كود المقعد مع الأمر، مثال: آخر صفوف E01", numbers: {} };
   const agent = match[0].toUpperCase();
-  const read = await readOfficeTasks(200);
+  const read = await readTasks(`assigned_agent=eq.${agent}&order=created_at.desc&limit=5`);
   if (!read.ok) return { ok: false, output: `مش عارف أقرا صفوف ${agent}: ${read.detail}`, numbers: { agent, read_failed: true } };
-  const key = read.rows.length ? pickKey(read.rows[0], ["assigned_agent", "agent_code", "agent", "assigned_to"]) : null;
-  const mine = key
-    ? read.rows.filter((row) => String(row[key] ?? "").toUpperCase() === agent)
-    : read.rows.filter((row) => JSON.stringify(row).toUpperCase().includes(agent));
-  if (mine.length === 0) return { ok: true, output: `${agent} مالوش صفوف لسه`, numbers: { agent, rows: 0, agent_column: key } };
-  const output = mine
-    .slice(0, 5)
+  if (read.rows.length === 0) return { ok: true, output: `${agent} مالوش صفوف لسه`, numbers: { agent, rows: 0 } };
+  const output = read.rows
     .map((row) => {
       const title = String(row.title ?? row.result_summary ?? "").replace(/\s+/g, " ").slice(0, 40);
-      const status = String(row.status ?? "");
       const at = row.created_at ? new Date(String(row.created_at)).toISOString().slice(5, 16) : "";
-      return `${at} · ${title} · ${status}`;
+      return `${at} · ${title} · ${String(row.status ?? "")}`;
     })
     .join(" | ");
-  return { ok: true, output: `${agent}: ${output}`, numbers: { agent, rows: mine.length, agent_column: key, newest_id: mine[0]?.id ?? null } };
+  return { ok: true, output: `${agent}: ${output}`, numbers: { agent, rows: read.rows.length, newest_id: read.rows[0]?.id ?? null } };
 };
 
 const writeResult = async (fromAgent: string, messageType: string, status: string, commandId: number, commandText: string, ok: boolean, output: string, numbers: Record<string, unknown>) => {
@@ -257,7 +240,7 @@ export async function GET(request: Request) {
   // The CHECK on message_type rejects what this reader writes, so ask the bus
   // what it already accepts: every value in the table satisfies the constraint.
   if (url.searchParams.get("bus") === "1") {
-    const busRes = await fetch(`${dbUrl()}/rest/v1/agent_messages?select=message_type,status,from_agent,to_agent&limit=1000`, {
+    const busRes = await fetch(`${dbUrl()}/rest/v1/agent_messages?select=message_type,status,from_agent,to_agent&order=id.desc&limit=200`, {
       headers: headers(),
       cache: "no-store",
     });
