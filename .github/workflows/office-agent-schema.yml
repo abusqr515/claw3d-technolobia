@@ -1,0 +1,33 @@
+name: office agent - bus vocabulary (keyed path)
+
+# Asks the deployed route which message types the bus already holds. Every value
+# sitting in the table satisfies the CHECK on agent_messages, so the table is the
+# honest source for the allowed set: no reading of pg_constraint, no database
+# password in any log.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 7 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: office-bus-vocabulary
+  cancel-in-progress: false
+
+jobs:
+  vocabulary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read the bus vocabulary
+        env:
+          OFFICE_URL: https://technolobia-office.onrender.com
+          OFFICE_AGENT_KEY: ${{ secrets.OFFICE_AGENT_KEY }}
+        run: |
+          curl -sS \
+            -H "x-office-agent-key: ${OFFICE_AGENT_KEY}" \
+            -H "Accept: application/json" \
+            "${OFFICE_URL}/auth/login-agent-schema" -w '\n%{http_code}'
