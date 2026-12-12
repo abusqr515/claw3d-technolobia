@@ -82,7 +82,7 @@ def main() -> int:
     ).encode()
 
     request = urllib.request.Request(
-        f"{OFFICE}/healthz/agent-tasks",
+        f"{OFFICE}/auth/agent-tasks",
         data=payload,
         method="POST",
         headers={"Content-Type": "application/json", "x-office-agent-key": KEY},
