@@ -17,7 +17,6 @@ type Item = {
   value: number | null;
   measured_at: string | null;
   subject_key: string | null;
-  seat: string | null;
   reason: string | null;
 };
 
