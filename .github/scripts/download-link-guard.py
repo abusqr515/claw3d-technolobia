@@ -207,7 +207,7 @@ def main() -> int:
         detail += " broken_urls=" + " ".join(broken[:6])
 
     payload = json.dumps(
-        {"title": title, "assignedAgent": AGENT, "status": "Done", "source": detail}
+        {"title": title, "assignedAgent": AGENT, "status": "Done", "source": detail, "metric": "download_links_broken", "measuredNumber": len(broken)}
     ).encode()
 
     req = urllib.request.Request(
