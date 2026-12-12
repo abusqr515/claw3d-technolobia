@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { RunningAvatarLoader } from "@/features/agents/components/RunningAvatarLoader";
 import { AgentStoreProvider } from "@/features/agents/state/store";
 import { OfficeScreen } from "@/features/office/screens/OfficeScreen";
+import { OfficeTasksLivePanel } from "@/features/office/components/OfficeTasksLivePanel";
 
 const ENABLED_RE = /^(1|true|yes|on)$/i;
 
@@ -37,6 +38,7 @@ export default function OfficePage() {
     <AgentStoreProvider>
       <Suspense fallback={<OfficeLoadingFallback />}>
         <OfficeScreen showOpenClawConsole={showOpenClawConsole} />
+        <OfficeTasksLivePanel />
       </Suspense>
     </AgentStoreProvider>
   );
