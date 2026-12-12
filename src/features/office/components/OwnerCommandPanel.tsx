@@ -23,7 +23,10 @@ const arTime = (iso: string): string => {
 
 const textOf = (row: BusMessage): string => {
   const payload = row.payload ?? {};
-  const candidates = [payload.text, payload.reply, payload.message];
+  // payload.output is what the command reader writes its answer into. Without
+  // it the panel showed "رسالة من غير نص" over every result row while the
+  // answer sat in the table (measured 12/12 on rows 142-146).
+  const candidates = [payload.text, payload.reply, payload.message, payload.output];
   for (const value of candidates) {
     if (typeof value === "string" && value.trim()) return value.trim();
   }
