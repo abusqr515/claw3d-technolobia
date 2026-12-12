@@ -254,6 +254,39 @@ export async function GET(request: Request) {
   if (denied) return denied;
   const url = new URL(request.url);
   const limit = Math.min(Math.max(Number(url.searchParams.get("limit") ?? 10) || 10, 1), 50);
+  // The CHECK on message_type rejects what this reader writes, so ask the bus
+  // what it already accepts: every value in the table satisfies the constraint.
+  if (url.searchParams.get("bus") === "1") {
+    const busRes = await fetch(`${dbUrl()}/rest/v1/agent_messages?select=message_type,status,from_agent,to_agent&limit=1000`, {
+      headers: headers(),
+      cache: "no-store",
+    });
+    if (!busRes.ok) {
+      const detail = (await busRes.text()).replace(/\s+/g, " ").slice(0, 900);
+      return NextResponse.json({ ok: false, error: `bus read failed: ${detail}` }, { status: 502, headers: noStore });
+    }
+    const rows = (await readJson<{ message_type: string | null; status: string | null; from_agent: string | null; to_agent: string | null }[]>(busRes)) ?? [];
+    const collect = (pick: (row: (typeof rows)[number]) => string | null) => {
+      const seen: Record<string, number> = {};
+      for (const row of rows) {
+        const key = String(pick(row) ?? "null");
+        seen[key] = (seen[key] ?? 0) + 1;
+      }
+      return seen;
+    };
+    return NextResponse.json(
+      {
+        ok: true,
+        rows: rows.length,
+        message_type: collect((row) => row.message_type),
+        status: collect((row) => row.status),
+        from_agent: collect((row) => row.from_agent),
+        to_agent: collect((row) => row.to_agent),
+      },
+      { headers: noStore },
+    );
+  }
+
   const res = await fetch(
     `${dbUrl()}/rest/v1/agent_messages?select=id,from_agent,to_agent,message_type,payload,status,created_at,in_reply_to&message_type=eq.command_result&order=id.desc&limit=${limit}`,
     { headers: headers(), cache: "no-store" },
