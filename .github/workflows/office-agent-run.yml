@@ -10,8 +10,9 @@ name: office agent - command runner (keyed path)
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "*/5 * * * *"
+# 2026-12-12: the schedule moved to office-agent-exec.yml. This runner still writes the
+# old row shape (status=Executed, handoff without a task) and every scheduled fire came
+# back 502 on agent_messages_status_times_check / agent_messages_handoff_needs_task.
 
 permissions:
   contents: read

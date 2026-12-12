@@ -9,6 +9,9 @@ name: office agent - command exec (keyed path)
 on:
   workflow_dispatch:
   schedule:
+    # */5 is what we ask for. Measured on 2026-12-12, GitHub fired a scheduled workflow in
+    # this repo about once an hour (office keepalive asks for */10 and its fires were 62
+    # minutes apart), so treat a scheduled run as a reconciliation pass, not a 5-minute SLA.
     - cron: "*/5 * * * *"
 
 permissions:
