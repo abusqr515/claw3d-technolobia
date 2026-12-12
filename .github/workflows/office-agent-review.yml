@@ -1,0 +1,36 @@
+name: office agent - publish review (keyed path)
+
+
+# Seat E05. Reviews a page before it publishes and writes the verdict as a row:
+# pass, or reject with the reasons and the numbers behind them.
+#
+# The deploy hook passes the pages it changed. Until that hook exists, dispatch
+# this by hand with the pages in `targets`.
+
+
+on:
+  workflow_dispatch:
+    inputs:
+      targets:
+        description: "Comma-separated page URLs to review"
+        required: true
+        default: "https://technolobia-hub.pages.dev/articles/ai-assistant-rows-not-numbers"
+
+
+permissions:
+  contents: read
+
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Review the pages and write one row each
+        env:
+          OFFICE_URL: https://technolobia-office.onrender.com
+          OFFICE_AGENT_KEY: ${{ secrets.OFFICE_AGENT_KEY }}
+          AGENT_CODE: E05
+          TARGETS: ${{ inputs.targets }}
+        run: python3 .github/scripts/publish-review.py
