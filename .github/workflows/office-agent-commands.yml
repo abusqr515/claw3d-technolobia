@@ -44,6 +44,13 @@ jobs:
           code=$(printf '%s' "$response" | tail -n1)
           echo "http ${code}"
           echo "$body"
+          {
+            echo "### command reader response"
+            echo ""
+            echo '```json'
+            echo "$body"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
           if [ "$code" != "200" ]; then
             echo "::error::command reader answered http ${code}"
             exit 1
