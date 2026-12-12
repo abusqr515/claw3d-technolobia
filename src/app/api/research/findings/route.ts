@@ -17,33 +17,33 @@ export const dynamic = "force-dynamic";
 
 const dbUrl = () => String(process.env.SUPABASE_URL ?? "").trim().replace(/\/+$/, "");
 const dbKey = () => String(process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
-const researchKey = () => String(process.env.RESEARCH_AGENT_KEY ?? "").trim();
-
-const headers = (extra: Record<string, string> = {}) => ({
-  apikey: dbKey(),
-  Authorization: `Bearer ${dbKey()}`,
-  "Accept-Profile": "public",
-  "Content-Profile": "public",
-  "Content-Type": "application/json",
-  ...extra,
-});
-
-const noStore = { "Cache-Control": "no-store" } as const;
-
-const keyMatches = (given: string, expected: string) => {
-  if (!given || !expected || given.length !== expected.length) return false;
-  let diff = 0;
-  for (let i = 0; i < given.length; i += 1) diff |= given.charCodeAt(i) ^ expected.charCodeAt(i);
-  return diff === 0;
+const sha256Hex = async (value: string) => {
+  const data = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
 };
 
-const deny = (request: Request) => {
-  const expected = researchKey();
-  if (!expected) return NextResponse.json({ error: "research path is not configured" }, { status: 503, headers: noStore });
-  if (!keyMatches(String(request.headers.get("x-research-key") ?? ""), expected)) {
+/** The key is checked against a sha256 in public.research_keys, never an env var:
+ *  typing a fresh secret into the hosting dashboard puts it in a transcript. */
+const deny = async (request: Request) => {
+  if (!dbUrl() || !dbKey()) return NextResponse.json({ error: "office database is not configured" }, { status: 500, headers: noStore });
+  const given = String(request.headers.get("x-research-key") ?? "").trim();
+  if (!given) return NextResponse.json({ error: "unauthorized" }, { status: 401, headers: noStore });
+  const hash = await sha256Hex(given);
+  const res = await fetch(`${dbUrl()}/rest/v1/research_keys?select=key_sha256&key_sha256=eq.${hash}&limit=1`, {
+    headers: headers(),
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const detail = (await res.text()).replace(/\s+/g, " ").slice(0, 300);
+    return NextResponse.json({ error: "key store unreadable", detail }, { status: 503, headers: noStore });
+  }
+  const rows = (await res.json()) as unknown[];
+  if (!Array.isArray(rows) || rows.length === 0) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401, headers: noStore });
   }
-  if (!dbUrl() || !dbKey()) return NextResponse.json({ error: "office database is not configured" }, { status: 500, headers: noStore });
   return null;
 };
 
@@ -60,7 +60,7 @@ type Body = {
 };
 
 export async function POST(request: Request) {
-  const denied = deny(request);
+  const denied = await deny(request);
   if (denied) return denied;
 
   let raw: Body;
