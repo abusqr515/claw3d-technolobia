@@ -285,7 +285,7 @@ def main() -> int:
             source += " warnings=" + " | ".join(result["warnings"])[:200]
 
         print(f"{result['verdict']} {target} {numbers}")
-        answer = post_row({"title": title, "assignedAgent": AGENT, "status": "Done", "source": source})
+        answer = post_row({"title": title, "assignedAgent": AGENT, "status": "Done", "source": source, "metric": "review_result", "subjectKey": path, "measuredNumber": 1 if head == "عدّى" else 0})
         print(f"office answer: {answer}")
         if answer.get("ok") and answer.get("verified"):
             written += 1
