@@ -96,7 +96,7 @@ const answerWhatIsStopped = async (): Promise<{ ok: boolean; output: string; num
     { headers: publicHeaders(), cache: "no-store" },
   );
   if (!tasksRes.ok) {
-    const detail = (await tasksRes.text()).replace(/\s+/g, " ").slice(0, 160);
+    const detail = (await tasksRes.text()).replace(/\s+/g, " ").slice(0, 900);
     return { ok: false, output: `مش عارف أقرا المهام: ${detail}`, numbers: {} };
   }
   const tasks = (await readJson<{ status: string | null; created_at: string }[]>(tasksRes)) ?? [];
@@ -232,7 +232,7 @@ const writeResult = async (fromAgent: string, messageType: string, status: strin
     }),
   });
   if (!res.ok) {
-    const detail = (await res.text()).replace(/\s+/g, " ").slice(0, 160);
+    const detail = (await res.text()).replace(/\s+/g, " ").slice(0, 900);
     return { written: false, detail, row: null as BusRow | null };
   }
   const rows = (await readJson<BusRow[]>(res)) ?? [];
@@ -259,7 +259,7 @@ export async function GET(request: Request) {
     { headers: headers(), cache: "no-store" },
   );
   if (!res.ok) {
-    const detail = (await res.text()).replace(/\s+/g, " ").slice(0, 160);
+    const detail = (await res.text()).replace(/\s+/g, " ").slice(0, 900);
     return NextResponse.json({ error: `read failed: ${detail}` }, { status: 502, headers: noStore });
   }
   const rows = (await readJson<BusRow[]>(res)) ?? [];
@@ -275,7 +275,7 @@ export async function POST(request: Request) {
     { headers: headers(), cache: "no-store" },
   );
   if (!claimRes.ok) {
-    const detail = (await claimRes.text()).replace(/\s+/g, " ").slice(0, 160);
+    const detail = (await claimRes.text()).replace(/\s+/g, " ").slice(0, 900);
     return NextResponse.json({ ok: false, error: `read commands failed: ${detail}` }, { status: 502, headers: noStore });
   }
   const allCommands = (await readJson<BusRow[]>(claimRes)) ?? [];
@@ -288,7 +288,7 @@ export async function POST(request: Request) {
     { headers: headers(), cache: "no-store" },
   );
   if (!resultsRes.ok) {
-    const detail = (await resultsRes.text()).replace(/\s+/g, " ").slice(0, 160);
+    const detail = (await resultsRes.text()).replace(/\s+/g, " ").slice(0, 900);
     return NextResponse.json({ ok: false, error: `read results failed: ${detail}` }, { status: 502, headers: noStore });
   }
   const answered = new Set(((await readJson<BusRow[]>(resultsRes)) ?? []).map((row) => Number(row.in_reply_to)));
