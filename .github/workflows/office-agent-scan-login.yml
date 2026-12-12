@@ -23,5 +23,5 @@ jobs:
           OFFICE_URL: https://technolobia-office.onrender.com
           OFFICE_AGENT_KEY: ${{ secrets.OFFICE_AGENT_KEY }}
           SITE: https://technolobia-hub.pages.dev
-          MAX_URLS: "60"
+          MAX_URLS: "500"
         run: python3 .github/scripts/health-scan-login.py
