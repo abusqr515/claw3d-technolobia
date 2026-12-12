@@ -36,7 +36,7 @@ ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
 # Only real price fields count as "known"; dates and notes in the file are not prices.
 PRICE_FIELDS = ("price", "from", "short", "medium", "large", "extra_slide")
 # Paths whose numbers are not hand-written prices.
-EXEMPT_RE = re.compile(r"/(gold|samples)(/|$)|calc|convert|محول|حاسب")
+EXEMPT_RE = re.compile(r"/(gold|samples|articles)(/|$)|/egp/|calc|convert|محول|حاسب")
 
 
 def get(url: str, limit: int = 400_000) -> tuple:
