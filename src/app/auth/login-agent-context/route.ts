@@ -41,7 +41,10 @@ const sha256Hex = async (value: string) => {
 const deny = async (request: Request) => {
   if (!dbUrl() || !dbKey()) return NextResponse.json({ error: "office database is not configured" }, { status: 500, headers: noStore });
   const given = String(request.headers.get("x-research-key") ?? "").trim();
-  if (!given) return NextResponse.json({ error: "unauthorized" }, { status: 401, headers: noStore });
+  if (!given) {
+    await audit({ actor: "researcher", action: "refuse", target: "auth:no-key", result: "refused", error: "no research key on the request" });
+    return NextResponse.json({ error: "unauthorized" }, { status: 401, headers: noStore });
+  }
   const hash = await sha256Hex(given);
   const res = await fetch(`${dbUrl()}/rest/v1/research_keys?select=key_sha256&key_sha256=eq.${hash}&limit=1`, {
     headers: headers(),
@@ -53,6 +56,9 @@ const deny = async (request: Request) => {
   }
   const rows = (await res.json()) as unknown[];
   if (!Array.isArray(rows) || rows.length === 0) {
+    // A rejected key is the event worth knowing about: without this row a failed
+    // attempt looks the same as no attempt at all.
+    await audit({ actor: "researcher", action: "refuse", target: "auth:unknown-key", result: "refused", error: "research key not in research_keys" });
     return NextResponse.json({ error: "unauthorized" }, { status: 401, headers: noStore });
   }
   return null;
