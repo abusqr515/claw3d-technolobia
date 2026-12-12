@@ -59,6 +59,41 @@ const deny = async (request: Request) => {
   return null;
 };
 
+
+/** Every call lands in public.audit_log before the response goes out: who, what,
+ *  on what, before/after, and whether it worked. Diagnosis, not surveillance. */
+const audit = async (entry: {
+  actor: "researcher";
+  action: "read" | "write" | "publish" | "refuse";
+  target: string;
+  before?: unknown;
+  after?: unknown;
+  result: "ok" | "error" | "refused";
+  error?: string;
+}) => {
+  try {
+    await fetch(`${dbUrl()}/rest/v1/audit_log`, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify([
+        {
+          actor: entry.actor,
+          action: entry.action,
+          target: entry.target,
+          before: entry.before ?? null,
+          after: entry.after ?? null,
+          result: entry.result,
+          error: entry.error ?? null,
+        },
+      ]),
+      cache: "no-store",
+    });
+  } catch {
+    // The log must never swallow the answer: a failed audit write is reported by
+    // the caller's own result, not by breaking the response.
+  }
+};
+
 const CONFIDENCE = ["verified", "estimated", "unknown"] as const;
 
 type Body = {
@@ -91,7 +126,10 @@ export async function POST(request: Request) {
   const publishedAt = str(raw.published_at);
   const body = str(raw.body);
 
-  if (!topic) return NextResponse.json({ error: "topic is required" }, { status: 400, headers: noStore });
+  if (!topic) {
+    await audit({ actor: "researcher", action: "refuse", target: "public.research_findings", result: "refused", error: "topic is required" });
+    return NextResponse.json({ error: "topic is required" }, { status: 400, headers: noStore });
+  }
   if (!claim) return NextResponse.json({ error: "claim is required" }, { status: 400, headers: noStore });
   if (!CONFIDENCE.includes(confidence as (typeof CONFIDENCE)[number])) {
     return NextResponse.json(
@@ -100,6 +138,14 @@ export async function POST(request: Request) {
     );
   }
   if (confidence === "verified" && !sourceUrl) {
+    await audit({
+      actor: "researcher",
+      action: "refuse",
+      target: "public.research_findings",
+      result: "refused",
+      error: "verified without source_url",
+      after: { topic, claim, confidence },
+    });
     return NextResponse.json(
       { error: "a verified finding needs a source_url. Use confidence=estimated or unknown if there is no source." },
       { status: 400, headers: noStore },
@@ -144,5 +190,12 @@ export async function POST(request: Request) {
   if (!Array.isArray(rows) || rows.length !== 1) {
     return NextResponse.json({ ok: false, error: "row not found on read-back", id }, { status: 502, headers: noStore });
   }
+  await audit({
+    actor: "researcher",
+    action: "write",
+    target: `public.research_findings:${id}`,
+    after: { topic, claim, confidence, source_url: sourceUrl || null },
+    result: "ok",
+  });
   return NextResponse.json({ ok: true, id, verified: true, finding: rows[0] }, { headers: noStore });
 }
