@@ -30,7 +30,11 @@ MAX_PAGES = int(os.environ.get("MAX_PAGES", "1200"))
 UA = "technolobia-office-agent/1"
 LOC_RE = re.compile(r"<loc>\s*([^<\s]+)\s*</loc>")
 # A price is a number plus one of these units, in the raw HTML.
-PRICE_RE = re.compile(r"\d+\s*(?:ج\.م|جنيه|جنية|EGP)")
+PRICE_RE = re.compile(r"([\d\u0660-\u0669]+)\s*(?:ج\.م|جنيه|جنية|EGP)")
+PRICES_JSON = os.environ.get("PRICES_JSON", "https://technolobia-services.pages.dev/prices.json")
+ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
+# Only real price fields count as "known"; dates and notes in the file are not prices.
+PRICE_FIELDS = ("price", "from", "short", "medium", "large", "extra_slide")
 # Paths whose numbers are not hand-written prices.
 EXEMPT_RE = re.compile(r"/(gold|samples)(/|$)|calc|convert|محول|حاسب")
 
@@ -39,6 +43,30 @@ def get(url: str, limit: int = 400_000) -> tuple:
     req = urllib.request.Request(url, headers={"User-Agent": UA})
     with urllib.request.urlopen(req, timeout=25) as response:
         return response.status, response.read(limit).decode("utf-8", "ignore")
+
+
+def to_int(raw: str) -> int:
+    return int(raw.translate(ARABIC_DIGITS))
+
+
+def known_prices() -> set:
+    _, body = get(PRICES_JSON)
+    data = json.loads(body)
+    known = set()
+
+    def walk(node):
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if key in PRICE_FIELDS and isinstance(value, (int, float)):
+                    known.add(int(value))
+                elif isinstance(value, (dict, list)):
+                    walk(value)
+        elif isinstance(node, list):
+            for item in node:
+                walk(item)
+
+    walk(data)
+    return known
 
 
 def previous() -> dict:
@@ -86,6 +114,13 @@ def main() -> int:
         print("::error::no pages to scan")
         return 1
 
+    try:
+        known = known_prices()
+    except Exception as error:  # noqa: BLE001
+        print(f"::error::could not read prices.json: {error}")
+        return 1
+    print(f"prices.json knows {len(known)} values: {sorted(known)}")
+
     with_price = 0
     mentions = 0
     errors = 0
@@ -96,24 +131,27 @@ def main() -> int:
             errors += 1
             print(f"page error {page}: {error}")
             continue
-        found = PRICE_RE.findall(html)
-        if found:
+        stray = [m for m in PRICE_RE.findall(html) if to_int(m) not in known]
+        if stray:
             with_price += 1
-            mentions += len(found)
+            mentions += len(stray)
+            print(f"hand-written {page}: {stray[:5]}")
 
-    if with_price == 0:
-        print("::error::zero pages carried a price; that is a detection failure, not a clean result")
+    if errors and errors == len(pages):
+        print("::error::every page failed to load; that is not a clean result")
         return 1
+    if with_price == 0:
+        print("note: every price on every page matches prices.json (zero hand-written)")
 
     delta = ""
     if before:
-        delta = f" · الفرق {with_price - before.get('pages', 0):+d}"
+        delta = f" · الفرق {mentions - before.get('stray', 0):+d}"
     today = datetime.datetime.now(datetime.timezone.utc).strftime("%m-%d")
     scope = f"جزئي {len(pages)}/{total_pages}" if partial else f"{len(pages)} صفحة"
-    title = f"تدقيق الأسعار {today} · {scope} · {with_price} فيها سعر · {mentions} سعر{delta}"
+    title = f"أسعار بإيد {today} · {mentions} رقم مش في prices.json · على {with_price} صفحة{delta}"
 
     detail = (
-        f"agent-prices pages={with_price} mentions={mentions} scanned={len(pages)} "
+        f"agent-prices stray={mentions} pages={with_price} scanned={len(pages)} "
         f"errors={errors} exempt=1 partial={str(partial).lower()}"
     )
 
