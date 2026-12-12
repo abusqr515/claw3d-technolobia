@@ -2,7 +2,7 @@ name: office db keepalive
 
 # Zero-cost heartbeat for the office database.
 #
-# Every 10 minutes this writes one row into public.keepalive and then reads it
+# The cron asks for every 10 minutes, but GitHub fires scheduled runs when it can: in practice about once an hour. This still writes one row into public.keepalive and reads it back
 # back by id. A green run therefore means: the database accepted a write AND
 # returned the row. A red run means the database is down, paused, or refusing
 # writes — which is exactly the silent failure we must never have (Supabase
