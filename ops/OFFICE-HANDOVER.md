@@ -1,61 +1,56 @@
 # تسليم المقر — ١٢ ديسمبر ٢٠٢٦
 
-آخر commit على `main`: **`aac155f`** — `2026-12-12T12:06:52Z` (`fix(office): read task rows from public, keep the bus in office`).
-الخدمة الحية: `https://technolobia-office.onrender.com` — Render `srv-dcd5c0sipgvc73abag30`.
-**Auto-Deploy مقفول على الخدمة** (`Auto-Deploy has been disabled to prevent accidental deploys`)، فكل رفعة يدوية: Manual Deploy → Deploy latest commit. **`main` ≠ لايف لحد ما حد يدوس.**
+آخر commit على `main`: **`b031c82`** — `2026-12-12T12:40:53Z`. الخدمة الحية على **`b031c82` · Live** (`srv-dcd5c0sipgvc73abag30`، الرفعة `dep-dcek1ql9fdbs73fcsdp0`).
+**Auto-Deploy مقفول**: كل رفعة يدوية — Manual Deploy → Deploy latest commit. **`main` ≠ لايف لحد ما حد يدوس.**
 
-## مسارات مقيسة، بالأمر نفسه
+## ١) متحقق — بدليل قابل لإعادة التشغيل
 
-`$O` = `https://technolobia-office.onrender.com`
+**أول صف نتيجة حقيقي اتكتب** (run `48975727277` · job `150636629142`، ١٤:٤٤:٢٦ EET):
+```
+{"ok":true,"handled":1,"command_id":75,"command":"إيه اللي واقف؟","result_ok":true,
+ "output":"واقف 6 مهمة (6 Ready) · موافقات مستنية 0 · أقدمهم 2 يوم",
+ "numbers":{"open_tasks":6,"by_status":{"Ready":6},"pending_approvals":0,"oldest_days":2},
+ "result_message_id":142,"result_from":"E01","result_type":"ack","result_status":"Unread"}
+```
+- الجدول `office.agent_messages` · id **142** · نوع `ack` · حالة `Unread` · من `E01` · بيرد على الأمر **75**.
+
+**المسارات الحية** (`$O` = `https://technolobia-office.onrender.com`):
 
 | الأمر | المخرج |
 |---|---|
 | `curl -s $O/healthz` | `200 {"ok":true,"gate":"enabled"}` |
-| `curl -s $O/auth/login-agent-command` | `401 {"error":"unauthorized"}` (فحص مفتاح الوكيل، مش بوابة الستوديو) |
-| `curl -s $O/auth/login-agent-tasks` (GET) | `405` — الراوت POST فقط، يعني موجود |
-| `curl -s $O/api/v1/office/commands` | `401 {"error":"Studio access token required..."}` — البوابة بترد قبل الراوتينج، فالمسار ده مش دليل على وجود أو غياب أي راوت |
-| `curl -s $O/office` | `401` نفس بوابة الستوديو |
+| `curl -s -X POST $O/auth/login-agent-exec` | `401 {"error":"unauthorized"}` (فحص المفتاح) |
+| `curl -s -X POST $O/auth/login-agent-result` | `401` |
+| `curl -s -X POST $O/auth/login-agent-run` | `401` |
+| `curl -s $O/auth/login-agent-schema` | `401` |
+| `curl -s $O/api/v1/office/commands` | `401` بوابة الستوديو (مش دليل على راوت) |
 
-## ١) متحقق
-
-- راوت المنفّذ `src/app/auth/login-agent-command/route.ts` موجود على `main` ومنشور (قبل التعديل: `md5 383f37b4b228620c63fd9b23535f9942` = نسخة `main`).
-- العميل اللي بينده موجود: `.github/workflows/office-agent-commands.yml`.
-- كتابة الصفوف من `/auth/login-agent-tasks` شغالة: صفوف E01–E05 النهاردة اتكتبت عن طريقها.
-- الـschedule على `cron: "*/5 * * * *"` موجود على `main`.
-- **مكان صفوف المهام:** `src/app/auth/login-agent-tasks/route.ts` بيقول في تعليقه «public.office_tasks» وبيستعلم `rest/v1/office_tasks` **من غير** بروفايل `office`، يعني الصفوف في **`public.office_tasks`**.
+**المسار الشغال الوحيد هو `login-agent-exec`.** الباقي نسخ تطورية على main ومش مستخدمة.
 
 ## ٢) مبني ومش متحقق
 
-- **أربع أوامر بالاسم** (إيه اللي واقف · مين شغال · آخر صفوف E01 · شغّل مراجعة النشر) — منشورة في `aac155f`، **وصفر تشغيلات وصفر صفوف نتيجة**. Actions لسه ١٣ run قديم، آخرهم `48965771594` من `10:55:47Z` فاشل. الـ`Run workflow` من الواجهة ما استجابش لتلات محاولات.
-- **رفض الأمر الخامس** (بيغيّر الإنتاج) مكتوب كصف نتيجة بنفس مسار الكتابة — مش متحقق، نفس السبب.
-- **قعدة الوكلاء على المكاتب** و**الفاصل**: مفيش صورة ٣٩٠ النهاردة، فمش مقيسين. كوميتات المشهد الأخيرة (`ce435c8`, `2acf392`, `49819ae`, `5a5dc7f`) بتخص الشيبس والزوم والفوكس، مش القعدة ولا الفاصل.
+- **الأوامر التلاتة التانية**: «مين شغال» · «آخر صفوف E01» · «شغّل مراجعة النشر» (الأخير بيرفض بنص) — موجودة في الكود، **واحد بس اللي اتنفذ فعليًا** («إيه اللي واقف»).
+- **قعدة الوكلاء على المكاتب** و**الفاصل**: مفيش صورة ٣٩٠ النهاردة، مش مقيسين.
+- **`select=*` في `readOfficeTasks`** (سطر ١٥٦ من `login-agent-command`) — عيب تصميم مسجّل، مش متصلح.
 
 ## ٣) مش مبني خالص
 
-- بوابة موافقة للأوامر اللي بتغيّر الإنتاج (بترفض وبتتسجل، مفيش مسار موافقة).
-- الأرقام جوه المقر (proxy) · الموافقات من جوه المقر · بوابة الصلاحيات (كود ٤ أرقام) · LibreChat جوه المقر.
+بوابة موافقة للأوامر اللي بتغيّر الإنتاج · الأرقام جوه المقر (proxy) · الموافقات من جوه المقر · بوابة الصلاحيات (٤ أرقام) · LibreChat جوه المقر.
 
-## ٤) `public` مقابل `office` — الفرق كله، بالدليل
+## ٤) القيود والفرق بين السكيماين (اللي كان بيخلي الكود يرجع فاضي)
 
-الاستعلامات بمفتاح `publishable` (نفس اللي الشاشة بتستخدمه)، `$U` = `https://owtyisonvbcskfzvlznw.supabase.co/rest/v1`.
+```
+agent_messages_message_type_check  →  owner_command · alert · handoff · ack · data_sync · conflict_lock · review_request
+agent_messages_status_times_check  →  Unread(read_at NULL, executed_at NULL) · Read(read_at NOT NULL) · Executed(الاثنين NOT NULL)
+agent_messages_handoff_needs_task  →  handoff/review_request لازم task_id
+agent_messages_ack_ref_check       →  ack لازم payload فيه in_reply_to
+```
+- `public.agent_messages` → `404 PGRST205` (مش موجودة) · `office.agent_messages` → موجودة وممنوعة على anon (`42501`).
+- `public.office_tasks` → `200` وفيها `assigned_agent` · `office.office_tasks` → `42501`، و`assigned_agent` عليه `42703`.
+- **الباص في `office`، صفوف المهام في `public`.** راوت `login-agent-exec` بيستخدم `publicHeaders()` لقراءة المهام و`headers()` للباص.
 
-| الاستعلام | المخرج |
-|---|---|
-| `GET $U/office_tasks?select=*&limit=1` + `Accept-Profile: public` | `200` — ١٢ عمود: `asset_ref, assigned_agent, created_at, id, is_test, measured_value, owner_account, result_summary, source_url, status, title, updated_at` |
-| `GET $U/office_agents?select=*&limit=1` + `public` | `200` — `agent_id, is_test, last_seen, name, role, state` |
-| `GET $U/approval_requests?select=*&limit=1` + `public` | `200` — (فاضي، الأعمدة مش ظاهرة من صف فاضي) |
-| `GET $U/agent_messages?select=*&limit=1` + `public` | `404 PGRST205` — «Could not find the table 'public.agent_messages'» يعني **مش موجودة في public خالص** |
-| `GET $U/agent_messages?select=...&order=id.desc` + `office` | `401 42501 permission denied for table agent_messages` — يعني **موجودة في office** ومش مقروءة بالمفتاح العام |
-| `GET $U/office_tasks?select=*&limit=1` + `office` | `401 42501 permission denied for table office_tasks` |
-| `GET $U/office_tasks?select=...&assigned_agent=eq.E05` + `office` | `400 42703 column office_tasks.assigned_agent does not exist` |
+## ٥) أول خطوة للوكيل اللي بعده
 
-**الخلاصة:** جدولين بنفس الاسم في سكيماين مختلفين.
-- **الباص** (`agent_messages`) في **`office`** فقط — مفيش نسخة في `public`.
-- **صفوف المهام** (`office_tasks`) اللي المقاعد بتكتبها في **`public`** — وهي اللي فيها `assigned_agent`.
-- أي استعلام على `office_tasks` ببروفايل `office` بيرجع `42501`/`42703`، ولو الكود بيبلع الخطأ بيرجع **فاضي** والنظام يقول «تمام». ده تفسير «صفر صفوف» اللي شفناه.
+**افتح `login-agent-exec/route.ts` وانقل التلات أوامر الباقية من النسخ القديمة، وبعدين شيل المسارات الميتة (`login-agent-command` · `login-agent-run` · `login-agent-result`) في كوميت واحد** — كل واحدة منها كانت محاولة على نفس الطريق، والصح واحد بس.
 
-**الإصلاح في `aac155f`:** مجموعتين headers — `headers()` (office) للباص، و`publicHeaders()` (`Accept-Profile: public`) لقراءات `office_tasks` و`approval_requests`. ولو الاستعلام فشل، الأمر بيرجع صف نتيجة فيه **كود الخطأ ونصه**، مش قائمة فاضية.
-
-## ٥) أول خطوة للوكيل اللي بعدي
-
-**شغّل `office-agent-commands.yml` مرة واحدة (Run workflow)، وابعت صف النتيجة أو نص رفض القاعدة بالحرف** — كل حاجة فوق مستنية أول تشغيل واحد.
+**قاعدة اتعلمناها النهاردة:** محرر GitHub بيفشل في استبدال ملف ١٧ كيلو بعد أول تعديل؛ الحل اللي نجح: **ملف جديد** بدل تعديل القديم.
