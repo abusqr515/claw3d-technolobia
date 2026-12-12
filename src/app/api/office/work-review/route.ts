@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { timingSafeEqual } from 'node:crypto';
 import { requireStudioAuth } from '@/lib/server/studio-guard';
 import { isReviewConfigured, submitReview, type ReviewRequest } from '@/lib/server/office-work-db';
+import { isSessionConfigured, readSession } from '@/lib/server/reviewer-session';
 
 export const runtime='nodejs';
 const send=(body:object,status:number)=>NextResponse.json(body,{status,headers:{'Cache-Control':'no-store'}});
@@ -40,7 +41,10 @@ export async function POST(req: Request) {
     // verified studio session, never taken from the request body.
     if(isReviewConfigured()){
       if(!sameOrigin(req))return send({error:'forbidden'},403);
-      const outcome=await submitReview(input,'studio-owner');
+      if(!isSessionConfigured())return send({error:'unavailable'},503);
+      const reviewer=readSession(req);
+      if(!reviewer)return send({error:'reviewer_signin_required'},401);
+      const outcome=await submitReview(input,reviewer.id);
       if(outcome.status==='conflict')return send({error:'stale_or_unreviewable'},409);
       if(outcome.status!=='ok')return send({error:'unavailable'},503);
       return send({result_id:outcome.result_id,decision:outcome.decision},200);

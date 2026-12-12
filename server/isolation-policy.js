@@ -4,6 +4,8 @@ const allow = new Map([
   ['/office-control',new Set(['GET','HEAD'])],
   ['/api/office/work-state',new Set(['GET'])],
   ['/api/office/work-review',new Set(['POST'])],
+  ['/api/office/reviewer-login',new Set(['POST'])],
+  ['/api/office/reviewer-session',new Set(['GET','DELETE'])],
   ['/access',new Set(['GET','HEAD'])],
   ['/login',new Set(['GET','HEAD'])],
   ['/api/login',new Set(['POST'])],

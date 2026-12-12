@@ -248,6 +248,12 @@ export default function OfficeControlPage() {
   const [work, setWork] = useState<{open:number;waiting:number;byStatus:Record<string,number>} | null>(null);
   const [updated, setUpdated] = useState("");
   const [coordOpen, setCoordOpen] = useState(0);
+  const [reviewer, setReviewer] = useState<{ name: string; email: string } | null>(null);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authNote, setAuthNote] = useState("");
   const [commands, setCommands] = useState<Array<{ id: string; kind: string; ok: boolean; summary: string; at: string }>>([]);
   const [clock, setClock] = useState("");
   // عمر لقطة المحرك بالدقايق: «قراءة حية» مش تتقال على بيانات قديمة.
@@ -313,6 +319,11 @@ export default function OfficeControlPage() {
         (isolated ? null : fetch("/api/office/agent-inbox", { cache: "no-store" }).catch(() => null)),
         (isolated ? null : fetch("/api/office/exec-command", { cache: "no-store" }).catch(() => null)),
       ]);
+      const sessionRes = await fetch("/api/office/reviewer-session", { cache: "no-store" }).catch(() => null);
+      if (sessionRes?.ok) {
+        const session = (await sessionRes.json().catch(() => null)) as { signedIn?: boolean; name?: string; email?: string } | null;
+        setReviewer(session?.signedIn && session.name ? { name: session.name, email: String(session.email ?? "") } : null);
+      }
       if (snapshot?.ok) {
         const data = await snapshot.json() as { available: boolean; agents: AgentRow[]; tasks: TaskRow[]; rows: ApprovalRow[]; counts: {open:number;waiting:number;byStatus:Record<string,number>} };
         if (data.available) {
@@ -462,7 +473,12 @@ export default function OfficeControlPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ id, task_id, result_id, attempt, decision, idempotency_key }),
         });
-        if (res.status === 409) { setNote("النتيجة اتغيّرت أو لم تُسلّم للمراجعة. لم يتسجل قرار."); await load(); }
+        if (res.status === 401) {
+          const body = (await res.json().catch(() => ({}))) as { error?: string };
+          if (body.error === "reviewer_signin_required") { setAuthOpen(true); setAuthNote("ادخل بحسابك الأول، والقرار يتسجل باسمك"); }
+          else setNote("الجلسة انتهت. ادخل تاني.");
+        }
+        else if (res.status === 409) { setNote("النتيجة اتغيّرت أو لم تُسلّم للمراجعة. لم يتسجل قرار."); await load(); }
         else if (!res.ok) setNote("لم يتأكد تسجيل القرار. لا تعتبره منفذًا.");
         else {
           setNote(decision === "approve" ? "القرار اتكتب في القاعدة" : "الرفض اتكتب في القاعدة");
@@ -476,6 +492,32 @@ export default function OfficeControlPage() {
     },
     [load],
   );
+
+  const signIn = useCallback(async () => {
+    if (authBusy || !authEmail.trim() || authPassword.length < 8) return;
+    setAuthBusy(true);
+    setAuthNote("");
+    try {
+      const res = await fetch("/api/office/reviewer-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: authEmail.trim(), password: authPassword }),
+      });
+      if (res.status === 401) setAuthNote("البريد أو كلمة السر غير صحيحة");
+      else if (!res.ok) setAuthNote("الدخول غير متاح في هذه البيئة");
+      else {
+        const data = (await res.json().catch(() => ({}))) as { name?: string };
+        setReviewer({ name: String(data.name ?? "مراجع"), email: authEmail.trim() });
+        setAuthPassword("");
+        setAuthOpen(false);
+        await load();
+      }
+    } catch {
+      setAuthNote("الدخول ماوصلش — جرّب تاني");
+    } finally {
+      setAuthBusy(false);
+    }
+  }, [authBusy, authEmail, authPassword, load]);
 
   const assign = useCallback(async () => {
     if (isolated || !selected || title.trim().length < 2) return;
@@ -632,6 +674,44 @@ export default function OfficeControlPage() {
           <h2 className="hud-section text-[12px] font-bold">مستني موافقتك</h2>
           <span className="text-[10px] text-[#4f7fa8]">{work ? `${ar(rows.length)} طلب` : "غير متاح"}</span>
         </div>
+        <p className="mb-2 text-[10px] text-[#7fa8d8]">
+          {reviewer ? `المراجع: ${reviewer.name}` : "مش داخل — القرار محتاج حساب"}
+          {reviewer ? null : (
+            <button type="button" onClick={() => setAuthOpen(true)} className="mr-2 text-[10px] text-[#7fe0a3] underline">
+              دخول
+            </button>
+          )}
+        </p>
+        {authOpen ? (
+          <div className="hud-panel mb-2 p-2">
+            <p className="text-[11px] text-[#9fc4f0]">القرار بيتسجل باسم اللي بيدخل. اكتب بريدك وكلمة السر.</p>
+            <input
+              type="email"
+              value={authEmail}
+              onChange={(event) => setAuthEmail(event.target.value)}
+              placeholder="البريد"
+              autoComplete="username"
+              className="hud-input mt-2 w-full px-2 py-[6px] text-[12px] placeholder:text-[#3d6482]"
+            />
+            <input
+              type="password"
+              value={authPassword}
+              onChange={(event) => setAuthPassword(event.target.value)}
+              placeholder="كلمة السر"
+              autoComplete="current-password"
+              className="hud-input mt-1 w-full px-2 py-[6px] text-[12px] placeholder:text-[#3d6482]"
+            />
+            <button
+              type="button"
+              disabled={authBusy || !authEmail.trim() || authPassword.length < 8}
+              onClick={() => void signIn()}
+              className="hud-btn hud-btn-go mt-2 w-full py-[7px] text-[12px] font-bold disabled:opacity-40"
+            >
+              {authBusy ? "بيدخل…" : "دخول"}
+            </button>
+            {authNote ? <p className="mt-1 text-[10px] text-[#f7c25a]">{authNote}</p> : null}
+          </div>
+        ) : null}
         {!work ? (
           <p className="hud-panel px-2 py-3 text-center text-[11px] text-[#4f7fa8]">تعذّرت قراءة حالة المهام والموافقات</p>
         ) : rows.length === 0 ? (
