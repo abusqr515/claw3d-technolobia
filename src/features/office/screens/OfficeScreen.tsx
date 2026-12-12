@@ -4739,7 +4739,7 @@ export function OfficeScreen({
           (status === "connecting" && showDelayedGatewayLoadingOverlay))));
   const showGatewayConnectOverlay =
     !gatewayOverlayDismissed &&
-    (connectPanelForced ||
+    (connectPanelForced &&
     (!hasConnectedOnce &&
       connectPromptReady &&
       status === "disconnected" &&
