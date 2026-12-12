@@ -1,0 +1,30 @@
+name: office agent - orphan pages (keyed path)
+
+
+# Seat W02: every page in the sitemap should be reachable from another page.
+# This walks the four sites, counts inbound internal links per sitemap URL, and
+# writes one row: orphans found, pages scanned, change since yesterday.
+
+
+on:
+  schedule:
+    - cron: "22 7 * * *"
+  workflow_dispatch:
+
+
+permissions:
+  contents: read
+
+
+jobs:
+  orphans:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Count the orphan pages and write the result row
+        env:
+          OFFICE_URL: https://technolobia-office.onrender.com
+          OFFICE_AGENT_KEY: ${{ secrets.OFFICE_AGENT_KEY }}
+          AGENT_CODE: W02
+        run: python3 .github/scripts/orphan-audit.py
