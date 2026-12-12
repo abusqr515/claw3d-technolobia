@@ -191,3 +191,24 @@ select c.id, c.from_agent, c.to_agent, left(c.payload->>'text',60) as txt
 **الإصلاح:** `payload.output` اتضاف للقراءة (كوميت `eba70c69d6`).
 
 **الحالة:** اتصلح في الكود، **والتحقق بالعين على الشاشة بعد الرفعة لسه**.
+
+---
+
+## D-10 · P1 · صفوف المقاعد بتحط الرقم في العنوان و«غير مقاس» في عمود القياس — والحالة: خمس كتّاب اتعدلوا
+
+**الدليل (قبل):** ٤٧ صف، **صفر** منهم قيمته رقم صافي في `measured_value`؛ ٤٢ صف قيمة العمود الحرفية «غير مقاس» والرقم عايش جوه `title`.
+
+**الأساس:** `0003` (metric · measured_number · supersedes · view `office_tasks_current`)، وراوت `/auth/login-agent-tasks` بقى ياخد `metric` و`measuredNumber` ويحسب `supersedes` بنفسه (كوميت `bb5bd2a190`).
+
+**الكتّاب اللي اتعدلوا واتأكدوا بصف جديد في القاعدة (١٢ ديسمبر):**
+```
+E03  stray_prices            0   .github/scripts/price-audit.py            (سلسلة متحققة: صف تاني supersedes = الأول)
+E02  download_links_broken   0   .github/scripts/download-link-guard.py
+E01  health_errors           0   .github/scripts/health-scan-login.py
+W02  orphan_pages            0   .github/scripts/orphan-audit.py
+E04  broken_links_reported   0   .github/scripts/numbers-line.py
+```
+
+**فاضل:** `publish-review.py` (E05) — بيكتب **صف لكل صفحة**، فلو كلهم على نفس الـ`metric` كل صفحة هتلغي اللي قبلها. محتاج اسم مقياس لكل صفحة (أو عمود مفتاح الصفحة) قبل ما يتعدل. **ميتعدلش بالطريقة دي.**
+
+**الحالة:** مفتوح لحد E05.
