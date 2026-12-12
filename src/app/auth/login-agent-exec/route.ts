@@ -209,7 +209,7 @@ const writeResult = async (fromAgent: string, messageType: string, status: strin
       from_agent: fromAgent,
       to_agent: "OWNER",
       message_type: messageType,
-      payload: { command_id: commandId, in_reply_to: commandId, command: commandText, ok, output, numbers, reader: "office-command-reader" },
+      payload: { command_id: commandId, in_reply_to: commandId, command: commandText, ok, output, numbers, reader: "login-agent-exec" },
       status,
       in_reply_to: commandId,
     }),
@@ -222,14 +222,21 @@ const writeResult = async (fromAgent: string, messageType: string, status: strin
   return { written: rows.length > 0, detail: "", row: rows[0] ?? null };
 };
 
-const setCommandStatus = async (commandId: number, from: string, to: string) => {
-  const res = await fetch(`${dbUrl()}/rest/v1/agent_messages?id=eq.${commandId}&status=eq.${from}`, {
+/** Mark the command itself as executed. service_role carries BYPASSRLS (measured
+ *  12/12 from pg_roles), so the PATCH is not filtered by the owner policy. */
+const markCommandExecuted = async (commandId: number): Promise<{ marked: boolean; detail: string }> => {
+  const now = new Date().toISOString();
+  const res = await fetch(`${dbUrl()}/rest/v1/agent_messages?id=eq.${commandId}&status=neq.Executed`, {
     method: "PATCH",
     headers: headers({ Prefer: "return=representation" }),
-    body: JSON.stringify({ status: to }),
+    body: JSON.stringify({ status: "Executed", read_at: now, executed_at: now }),
   });
-  const rows = res.ok ? (await readJson<BusRow[]>(res)) ?? [] : [];
-  return rows.length > 0;
+  if (!res.ok) {
+    const detail = (await res.text()).replace(/\s+/g, " ").slice(0, 400);
+    return { marked: false, detail };
+  }
+  const rows = (await readJson<BusRow[]>(res)) ?? [];
+  return rows.length > 0 ? { marked: true, detail: "" } : { marked: false, detail: "no row updated" };
 };
 
 export async function GET(request: Request) {
@@ -254,7 +261,7 @@ export async function POST(request: Request) {
   if (denied) return denied;
 
   const claimRes = await fetch(
-    `${dbUrl()}/rest/v1/agent_messages?select=id,from_agent,to_agent,message_type,payload,status,created_at,in_reply_to&message_type=eq.owner_command&from_agent=eq.OWNER&order=id.desc&limit=50`,
+    `${dbUrl()}/rest/v1/agent_messages?select=id,from_agent,to_agent,message_type,payload,status,created_at,in_reply_to&message_type=eq.owner_command&from_agent=eq.OWNER&status=neq.Executed&order=id.desc&limit=50`,
     { headers: headers(), cache: "no-store" },
   );
   if (!claimRes.ok) {
@@ -263,9 +270,11 @@ export async function POST(request: Request) {
   }
   const allCommands = (await readJson<BusRow[]>(claimRes)) ?? [];
 
-  // This key may read and insert on the bus but not update it, so the reader
-  // never claims by changing a row. A command is answered when a result row
-  // points at it; the first command without one is the next one to run.
+  // The reader used to derive "answered" from the presence of a reply row. It
+  // now writes the state on the command itself (status Executed + both
+  // timestamps, allowed by agent_messages_status_times_check) and selects
+  // status<>'Executed', so a command that ran says so in the table. The reply
+  // scan stays as a second guard, not as the only evidence.
   const resultsRes = await fetch(
     `${dbUrl()}/rest/v1/agent_messages?select=id,in_reply_to&message_type=in.(handoff,alert,ack)&order=id.desc&limit=200`,
     { headers: headers(), cache: "no-store" },
@@ -361,11 +370,15 @@ export async function POST(request: Request) {
     );
   }
 
+  const marked = await markCommandExecuted(command.id);
+
   return NextResponse.json(
     {
       ok: true,
       handled: 1,
       command_id: command.id,
+      command_marked: marked.marked,
+      command_marked_detail: marked.detail,
       command: commandText,
       result_ok: result.ok,
       output: result.output,
