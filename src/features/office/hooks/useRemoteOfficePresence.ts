@@ -49,7 +49,7 @@ export const useRemoteOfficePresence = ({
   sourceKind,
   presenceUrl,
   gatewayUrl,
-  pollIntervalMs = 5_000,
+  pollIntervalMs = 30_000,
 }: UseRemoteOfficePresenceParams): UseRemoteOfficePresenceResult => {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
