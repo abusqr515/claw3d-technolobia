@@ -114,7 +114,7 @@ def main() -> int:
     if orphans:
         detail += " sample=" + " ".join(o.split("://", 1)[1] for o in orphans[:6])
 
-    payload = json.dumps({"title": title, "assignedAgent": AGENT, "status": "Done", "source": detail}).encode()
+    payload = json.dumps({"title": title, "assignedAgent": AGENT, "status": "Done", "source": detail, "metric": "orphan_pages", "measuredNumber": len(orphans)}).encode()
     req = urllib.request.Request(
         f"{OFFICE}/auth/login-agent-tasks",
         data=payload,
