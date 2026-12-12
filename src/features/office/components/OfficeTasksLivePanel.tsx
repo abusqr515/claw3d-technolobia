@@ -43,9 +43,15 @@ const toRow = (record: Record<string, unknown>): TaskRow | null => {
 // Seeded demo rows are not work: a row titled "اعمل مهمة اسمها ..." never
 // reaches the board, neither on first load nor from a live insert.
 const PLACEHOLDER_TITLE = /اعمل مهمة اسمها|^مهمة اسمها/;
+// A greeting, a bare question, or a one-word title is not a task: it has no
+// action, no object and no result. Those never reach the board.
+const GREETING_TITLE = /^(صباح|مساء)( الخير| النور)?$|^(اهلا|أهلا|أهلاً|هاي|مرحبا|تمام|شكرا|شكراً|تسلم)$/;
 const isPlaceholder = (title: string | null) => {
   const text = (title ?? "").trim();
   if (!text) return true;
+  if (GREETING_TITLE.test(text)) return true;
+  if (/[؟?]$/.test(text)) return true;
+  if (text.split(/\s+/).filter(Boolean).length < 2) return true;
   return PLACEHOLDER_TITLE.test(text);
 };
 
