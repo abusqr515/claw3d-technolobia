@@ -30,7 +30,9 @@ MAX_PAGES = int(os.environ.get("MAX_PAGES", "1200"))
 UA = "technolobia-office-agent/1"
 LOC_RE = re.compile(r"<loc>\s*([^<\s]+)\s*</loc>")
 # A price is a number plus one of these units, in the raw HTML.
-PRICE_RE = re.compile(r"([\d\u0660-\u0669]+)\s*(?:ج\.م|جنيه|جنية|EGP)")
+# The number may carry thousands separators; without this, "1,000 ج.م" counts
+# as "000" and every real price looks hand-written.
+PRICE_RE = re.compile(r"(?<![\d,\u066c])([\d\u0660-\u0669]+(?:[,\u066c][\d\u0660-\u0669]{3})*)\s*(?:ج\.م|جنيه|جنية|EGP)")
 PRICES_JSON = os.environ.get("PRICES_JSON", "https://technolobia-services.pages.dev/prices.json")
 ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
 # Only real price fields count as "known"; dates and notes in the file are not prices.
@@ -46,7 +48,7 @@ def get(url: str, limit: int = 400_000) -> tuple:
 
 
 def to_int(raw: str) -> int:
-    return int(raw.translate(ARABIC_DIGITS))
+    return int(raw.translate(ARABIC_DIGITS).replace(",", "").replace("\u066c", ""))
 
 
 def known_prices() -> set:
