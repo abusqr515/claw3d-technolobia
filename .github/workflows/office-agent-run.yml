@@ -1,0 +1,37 @@
+name: office agent - command runner (keyed path)
+
+# Runs the oldest unanswered owner_command and writes its result back as a
+# handoff (success) or an alert (refusal). Those are the message types the
+# CHECK on agent_messages accepts, read from the table itself on 12/12:
+# owner_command · alert · handoff · ack · data_sync · conflict_lock · review_request.
+#
+# The command list is closed. Anything not on it is refused and recorded.
+# Anything that would change production is refused until an approval gate exists.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/5 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: office-command-runner
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Run one owner command
+        env:
+          OFFICE_URL: https://technolobia-office.onrender.com
+          OFFICE_AGENT_KEY: ${{ secrets.OFFICE_AGENT_KEY }}
+        run: |
+          curl -sS \
+            -H "x-office-agent-key: ${OFFICE_AGENT_KEY}" \
+            -H "Accept: application/json" \
+            -X POST \
+            "${OFFICE_URL}/auth/login-agent-run" -w '\n%{http_code}'
