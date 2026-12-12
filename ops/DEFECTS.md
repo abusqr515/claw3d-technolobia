@@ -239,4 +239,4 @@ E04  broken_links_reported   0   .github/scripts/numbers-line.py
 
 **القاعدة:** **أي صورة في أي خدمة عندنا تتثبت على إصدار أو digest. `latest` ممنوع.** أي إعادة تشغيل لخدمة على `latest` ممكن تجيب نسخة جديدة تكسر الإعدادات من غير كوميت من عندنا ولا أثر في الريبو — نفس صنف D-11: تغيير بيحصل بصمت.
 
-**الحالة:** الـtag اتحول؛ **التحقق إن الرفعة الجديدة `Live` والموقع بيرد 200 لسه جاري.**
+**الحالة:** **مقفول ومتحقق** — الرفعة `#16` كانت `TRIGGER: Image updated` ومدتها 1m 46s، وحالة الخدمة **Live**، والصورة المعروضة `librechat / librechat v0.8.9`. والموقع `https://librechat-technolobia.onrender.com` بيرد **200** و`<title>LibreChat</title>`.
