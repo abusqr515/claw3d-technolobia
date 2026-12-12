@@ -86,7 +86,7 @@ def main() -> int:
     )
 
     payload = json.dumps(
-        {"title": title, "assignedAgent": "E01", "status": "Done", "source": detail}
+        {"title": title, "assignedAgent": "E01", "status": "Done", "source": detail, "metric": "health_errors", "measuredNumber": bad}
     ).encode()
 
     request = urllib.request.Request(
