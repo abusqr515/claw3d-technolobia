@@ -1,0 +1,35 @@
+name: office agent - command exec (keyed path)
+
+# Runs the newest unanswered owner_command (from OWNER only) and writes its
+# result back in the shape the bus accepts: ack on success, alert on refusal,
+# status Unread (so read_at/executed_at stay NULL, which is what
+# agent_messages_status_times_check requires for Unread), and payload.in_reply_to
+# present (agent_messages_ack_ref_check).
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/5 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: office-command-exec
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Run one owner command
+        env:
+          OFFICE_URL: https://technolobia-office.onrender.com
+          OFFICE_AGENT_KEY: ${{ secrets.OFFICE_AGENT_KEY }}
+        run: |
+          curl -sS \
+            -H "x-office-agent-key: ${OFFICE_AGENT_KEY}" \
+            -H "Accept: application/json" \
+            -X POST \
+            "${OFFICE_URL}/auth/login-agent-exec" -w '\n%{http_code}'
