@@ -24,6 +24,18 @@ type Payload = { ok: boolean; stale: boolean; fetched_at: string; items: Item[];
 
 const arabicNumber = new Intl.NumberFormat("ar-EG", { maximumFractionDigits: 2 });
 
+// Subject keys are database identifiers; the owner's screen shows Arabic only.
+const subjectLabel = (key: string | null): string => {
+  if (!key) return "";
+  const map: Record<string, string> = {
+    "facebook:technolobia": "فيسبوك تكنولوبيا",
+    orders: "الطلبات",
+  };
+  if (map[key]) return map[key];
+  if (/^[\u0600-\u06FF\s]+$/.test(key)) return key;
+  return "";
+};
+
 const arabicTime = (iso: string | null) => {
   if (!iso) return "";
   const d = new Date(iso);
@@ -82,7 +94,9 @@ export function BusinessMetricsPanel() {
             {item.value === null ? (
               <div className="mt-1 text-sm text-amber-300">غير مقاس</div>
             ) : (
-              <div className="mt-1 text-2xl font-semibold text-white">{arabicNumber.format(item.value)}</div>
+              <div className="mt-1 text-2xl font-semibold text-white">
+                {item.value === 0 ? `${arabicNumber.format(0)} صفر` : arabicNumber.format(item.value)}
+              </div>
             )}
             <div className="mt-1 text-[11px] leading-5 text-white/70">{item.definition}</div>
             <div className="mt-1 text-[11px] leading-5 text-white/40">النافذة: {item.window}</div>
@@ -90,7 +104,7 @@ export function BusinessMetricsPanel() {
               <div className="mt-1 text-[11px] leading-5 text-amber-200/80">السبب: {item.reason}</div>
             ) : (
               <div className="mt-1 text-[11px] leading-5 text-white/40">
-                {item.subject_key ? `${item.subject_key} · ` : ""}
+                {subjectLabel(item.subject_key) ? `${subjectLabel(item.subject_key)} · ` : ""}
                 آخر قياس {arabicTime(item.measured_at)}
               </div>
             )}
