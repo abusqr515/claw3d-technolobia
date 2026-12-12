@@ -28,6 +28,19 @@ const headers = (extra: Record<string, string> = {}) => ({
   ...extra,
 });
 
+/** Two schemas, two profiles. The bus (agent_messages) lives in office; the task
+ *  rows the seats write live in public.office_tasks. Asking the office profile
+ *  for a public table answers 42501/42703 and an empty list that reads like
+ *  "nothing to report", so the task reads below use this header set instead. */
+const publicHeaders = (extra: Record<string, string> = {}) => ({
+  apikey: dbKey(),
+  Authorization: `Bearer ${dbKey()}`,
+  "Accept-Profile": "public",
+  "Content-Profile": "public",
+  "Content-Type": "application/json",
+  ...extra,
+});
+
 const noStore = { "Cache-Control": "no-store" } as const;
 
 const keyMatches = (given: string, expected: string) => {
@@ -80,7 +93,7 @@ const readJson = async <T,>(res: Response): Promise<T | null> => {
 const answerWhatIsStopped = async (): Promise<{ ok: boolean; output: string; numbers: Record<string, unknown> }> => {
   const tasksRes = await fetch(
     `${dbUrl()}/rest/v1/office_tasks?select=status,created_at&is_test=eq.false&status=neq.Done&order=created_at.asc&limit=1000`,
-    { headers: headers(), cache: "no-store" },
+    { headers: publicHeaders(), cache: "no-store" },
   );
   if (!tasksRes.ok) {
     const detail = (await tasksRes.text()).replace(/\s+/g, " ").slice(0, 160);
@@ -95,7 +108,7 @@ const answerWhatIsStopped = async (): Promise<{ ok: boolean; output: string; num
 
   const approvalsRes = await fetch(
     `${dbUrl()}/rest/v1/approval_requests?select=id,status,meta&status=eq.Pending&limit=200`,
-    { headers: headers(), cache: "no-store" },
+    { headers: publicHeaders(), cache: "no-store" },
   );
   let pendingApprovals = 0;
   if (approvalsRes.ok) {
@@ -141,7 +154,7 @@ const pickKey = (row: LooseRow, candidates: string[]): string | null => {
 
 const readOfficeTasks = async (limit: number): Promise<{ ok: boolean; rows: LooseRow[]; detail: string }> => {
   const res = await fetch(`${dbUrl()}/rest/v1/office_tasks?select=*&order=created_at.desc&limit=${limit}`, {
-    headers: headers(),
+    headers: publicHeaders(),
     cache: "no-store",
   });
   if (!res.ok) {
