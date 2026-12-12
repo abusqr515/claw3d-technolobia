@@ -1,0 +1,7 @@
+{
+  "_source": "read from the office database on 2026-12-12 with ops/checks/constraint-values.sql",
+  "audit_log.action": ["read", "write", "update", "publish", "refuse"],
+  "audit_log.actor": ["main", "researcher", "workflow"],
+  "audit_log.result": ["ok", "error", "refused"],
+  "research_findings.confidence": ["verified", "estimated", "unknown"]
+}
