@@ -139,6 +139,7 @@ import {
 } from "@/features/office/components/HQSidebar";
 import { NeedsYouPanel } from "@/features/office/components/NeedsYouPanel";
 import { OwnerCommandPanel } from "@/features/office/components/OwnerCommandPanel";
+import { BusinessMetricsPanel } from "@/features/office/components/BusinessMetricsPanel";
 import { CompanyBuilderModal } from "@/features/company-builder/components/CompanyBuilderModal";
 import {
   buildGenerateCompanyPlanPrompt,
@@ -5125,7 +5126,12 @@ export function OfficeScreen({
           onAddAgent={handleOpenCreateAgentWizard}
           onOpenCompanyBuilder={handleOpenCompanyBuilder}
           needsYouPanel={<NeedsYouPanel />}
-          ownerCommandPanel={<OwnerCommandPanel />}
+          ownerCommandPanel={
+            <div className="flex flex-col gap-2">
+              <BusinessMetricsPanel />
+              <OwnerCommandPanel />
+            </div>
+          }
           inboxPanel={
             <InboxPanel
               agents={state.agents}
