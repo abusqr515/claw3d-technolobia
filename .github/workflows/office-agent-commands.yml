@@ -1,0 +1,54 @@
+name: office agent - command reader (keyed path)
+
+
+# The one reader for owner commands. It claims the oldest unread owner_command
+# from the office message bus, runs it, writes a command_result row back, and
+# closes the command. A command without a result row did not run.
+#
+# GitHub runs scheduled workflows when it can, not exactly on the cron. Expect
+# a command to be picked up within minutes, not within seconds.
+
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+
+permissions:
+  contents: read
+
+
+concurrency:
+  group: office-command-reader
+  cancel-in-progress: false
+
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Claim and run one owner command
+        env:
+          OFFICE_URL: https://technolobia-office.onrender.com
+          OFFICE_AGENT_KEY: ${{ secrets.OFFICE_AGENT_KEY }}
+        run: |
+          set -o pipefail
+          response=$(curl -sS --max-time 60 -X POST \
+            -H "x-office-agent-key: ${OFFICE_AGENT_KEY}" \
+            -H "content-type: application/json" \
+            --data '{}' \
+            "${OFFICE_URL}/auth/login-agent-command" -w '\n%{http_code}')
+          body=$(printf '%s' "$response" | sed '$d')
+          code=$(printf '%s' "$response" | tail -n1)
+          echo "http ${code}"
+          echo "$body"
+          if [ "$code" != "200" ]; then
+            echo "::error::command reader answered http ${code}"
+            exit 1
+          fi
+          if printf '%s' "$body" | grep -q '"ok":false'; then
+            echo "::error::command reader reported a failure"
+            exit 1
+          fi
