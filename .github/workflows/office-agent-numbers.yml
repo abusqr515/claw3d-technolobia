@@ -1,0 +1,30 @@
+name: office agent - daily numbers line (keyed path)
+
+
+# Seat E04. One line a day: the single thing the board's numbers say needs a
+# decision today. Silence gets named, a real defect wins over everything else,
+# and a day with nothing to decide says so instead of inventing one.
+
+
+on:
+  schedule:
+    - cron: "40 6 * * *"
+  workflow_dispatch:
+
+
+permissions:
+  contents: read
+
+
+jobs:
+  numbers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write the daily numbers line
+        env:
+          OFFICE_URL: https://technolobia-office.onrender.com
+          OFFICE_AGENT_KEY: ${{ secrets.OFFICE_AGENT_KEY }}
+          AGENT_CODE: E04
+        run: python3 .github/scripts/numbers-line.py
