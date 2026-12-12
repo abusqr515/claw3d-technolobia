@@ -79,7 +79,11 @@ def main() -> int:
     broken = 0
     broken_urls = []
     unknown = 0
-    for row in newest.values():
+    for code, row in newest.items():
+        # Never read numbers back out of this seat's own row: it would count its
+        # own previous answer as a finding and inflate every day after the first.
+        if code == AGENT:
+            continue
         source = str(row.get("source_url") or "")
         match = re.search(r"broken=(\d+)", source)
         if match:
