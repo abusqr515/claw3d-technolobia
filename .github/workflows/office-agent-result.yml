@@ -1,0 +1,34 @@
+name: office agent - result runner (keyed path)
+
+# Runs the oldest unanswered owner_command and writes its result back.
+# Types and status are chosen from what the bus is measured to accept
+# (12/12): owner_command · alert · handoff · ack · data_sync · conflict_lock ·
+# review_request, and a row passes the status check with status Unread.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/5 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: office-result-runner
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Run one owner command
+        env:
+          OFFICE_URL: https://technolobia-office.onrender.com
+          OFFICE_AGENT_KEY: ${{ secrets.OFFICE_AGENT_KEY }}
+        run: |
+          curl -sS \
+            -H "x-office-agent-key: ${OFFICE_AGENT_KEY}" \
+            -H "Accept: application/json" \
+            -X POST \
+            "${OFFICE_URL}/auth/login-agent-result" -w '\n%{http_code}'
