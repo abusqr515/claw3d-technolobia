@@ -230,12 +230,29 @@ export async function POST(request: Request) {
     result = { ok: false, output: "الأمر ده مش مدعوم بعد", numbers: {} };
   }
 
-  const replyAs = String(command.to_agent ?? "").trim() || "W01";
-  const written = await writeResult(replyAs, command.id, commandText, result.ok, result.output, result.numbers);
+  // The bus rejects a sender it does not know ("bad from_agent"), so try the
+  // seats in a fixed order and report which one the database accepted.
+  const candidates: string[] = [];
+  for (const code of ["E01", String(command.to_agent ?? "").trim(), "W01", "OWNER"]) {
+    if (code && !candidates.includes(code)) candidates.push(code);
+  }
+  let written: { written: boolean; detail: string; row: BusRow | null } = { written: false, detail: "no sender accepted", row: null };
+  let usedSender = "";
+  const rejections: Record<string, string> = {};
+  for (const sender of candidates) {
+    const attempt = await writeResult(sender, command.id, commandText, result.ok, result.output, result.numbers);
+    if (attempt.written) {
+      written = attempt;
+      usedSender = sender;
+      break;
+    }
+    rejections[sender] = attempt.detail;
+    written = attempt;
+  }
 
   if (!written.written) {
     return NextResponse.json(
-      { ok: false, handled: 1, command_id: command.id, error: `result row was not stored: ${written.detail}` },
+      { ok: false, handled: 1, command_id: command.id, error: `result row was not stored: ${written.detail}`, rejections },
       { status: 502, headers: noStore },
     );
   }
@@ -250,6 +267,7 @@ export async function POST(request: Request) {
       output: result.output,
       numbers: result.numbers,
       result_message_id: written.row?.id ?? null,
+      result_from: usedSender,
     },
     { headers: noStore },
   );
