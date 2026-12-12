@@ -94,7 +94,10 @@ def review(url: str, prices: set) -> dict:
     if status != 200:
         return {"url": url, "verdict": "reject", "reasons": [f"الصفحة نفسها بترد {status}"], "numbers": {}}
 
-    text = re.sub(r"\s+", " ", TAG_RE.sub(" ", html))
+    # Strip script and style bodies first: a CSS comment is not published text,
+    # and counting it would send someone to fix something a reader never sees.
+    visible = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", html)
+    text = re.sub(r"\s+", " ", TAG_RE.sub(" ", visible))
     hrefs = sorted({urllib.parse.urljoin(url, h.strip()) for h in HREF_RE.findall(html)})
     links = [h for h in hrefs if not h.startswith(("mailto:", "tel:", "javascript:"))]
 
@@ -194,7 +197,7 @@ def main() -> int:
             f"agent-review url={target} verdict={result['verdict']} "
             f"links={numbers.get('links', 0)} broken={numbers.get('broken', 0)} blocked={numbers.get('blocked', 0)} "
             f"em={numbers.get('em_dash', 0)} brand={numbers.get('brand', 0)} latin={numbers.get('latin_in_arabic', 0)} "
-            f"price_stray={numbers.get('stray_prices', 0)} overflow=unchecked"
+            f"price_stray={numbers.get('stray_prices', 0)} overflow=unchecked numbers_sourced=prices_only"
         )
         if result.get("warnings"):
             source += " warnings=" + " | ".join(result["warnings"])[:200]
