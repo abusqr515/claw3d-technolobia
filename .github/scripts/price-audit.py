@@ -25,7 +25,7 @@ SITES = [s.strip() for s in os.environ.get(
     "https://technolobia-hub.pages.dev,https://technolobia-services.pages.dev,"
     "https://technolobia-tools.pages.dev,https://technolobia-store.pages.dev",
 ).split(",") if s.strip()]
-MAX_PAGES = int(os.environ.get("MAX_PAGES", "400"))
+MAX_PAGES = int(os.environ.get("MAX_PAGES", "1200"))
 
 UA = "technolobia-office-agent/1"
 LOC_RE = re.compile(r"<loc>\s*([^<\s]+)\s*</loc>")
@@ -79,6 +79,8 @@ def main() -> int:
         print(f"{site}: {len(urls)} urls, {len(kept)} after exemptions")
         pages.extend(kept)
 
+    total_pages = len(pages)
+    partial = total_pages > MAX_PAGES
     pages = pages[:MAX_PAGES]
     if not pages:
         print("::error::no pages to scan")
@@ -107,11 +109,12 @@ def main() -> int:
     if before:
         delta = f" · الفرق {with_price - before.get('pages', 0):+d}"
     today = datetime.datetime.now(datetime.timezone.utc).strftime("%m-%d")
-    title = f"تدقيق الأسعار {today} · {with_price} صفحة فيها سعر · {mentions} سعر{delta}"
+    scope = f"جزئي {len(pages)}/{total_pages}" if partial else f"{len(pages)} صفحة"
+    title = f"تدقيق الأسعار {today} · {scope} · {with_price} فيها سعر · {mentions} سعر{delta}"
 
     detail = (
         f"agent-prices pages={with_price} mentions={mentions} scanned={len(pages)} "
-        f"errors={errors} exempt=1"
+        f"errors={errors} exempt=1 partial={str(partial).lower()}"
     )
 
     payload = json.dumps(
