@@ -44,7 +44,10 @@ CONTEXT_WINDOW = 90
 PRICE_MIN = 50
 PRICE_MAX = 5000
 # Paths whose numbers are not hand-written prices.
-EXEMPT_RE = re.compile(r"/(gold|samples|articles)(/|$)|/egp/|calc|convert|محول|حاسب")
+# /net-compare compares other companies' internet plans on purpose, and
+# /text-diff shows "سعر الشحن 50 جنيه" as a diff example. Neither number is
+# our price, so neither belongs in the count.
+EXEMPT_RE = re.compile(r"/(gold|samples|articles)(/|$)|/egp/|/net-compare|/text-diff|calc|convert|محول|حاسب")
 
 
 def get(url: str, limit: int = 400_000) -> tuple:
