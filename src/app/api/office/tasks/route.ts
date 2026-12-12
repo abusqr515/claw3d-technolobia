@@ -59,7 +59,12 @@ export async function POST(request: Request) {
 
   const title = typeof body.title === "string" ? body.title.trim() : "";
   const assignedAgent = typeof body.assignedAgent === "string" ? body.assignedAgent.trim() : "";
-  const status = typeof body.status === "string" && body.status.trim() ? body.status.trim() : "Pending";
+  // office_tasks has a check constraint on status; anything outside this set is
+  // rejected by the database, so the route refuses it here with a clear message
+  // instead of surfacing a 23514 from Postgres.
+  const allowedStatus = ["Backlog", "Ready", "In_Progress", "Waiting_Approval", "Done", "Failed", "Blocked"];
+  const requestedStatus = typeof body.status === "string" ? body.status.trim() : "";
+  const status = allowedStatus.includes(requestedStatus) ? requestedStatus : "Backlog";
   const source = typeof body.source === "string" && body.source.trim() ? body.source.trim() : "office";
   if (!title) {
     return NextResponse.json({ error: "title is required" }, { status: 400, headers: noStore });
