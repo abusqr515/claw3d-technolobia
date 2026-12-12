@@ -180,16 +180,26 @@ export async function POST(request: Request) {
   if (denied) return denied;
 
   const claimRes = await fetch(
-    `${dbUrl()}/rest/v1/agent_messages?select=id,from_agent,to_agent,message_type,payload,status,created_at,in_reply_to&message_type=eq.owner_command&status=eq.Unread&order=id.asc&limit=1`,
+    `${dbUrl()}/rest/v1/agent_messages?select=id,from_agent,to_agent,message_type,payload,status,created_at,in_reply_to&message_type=eq.owner_command&order=id.asc&limit=50`,
     { headers: headers(), cache: "no-store" },
   );
   if (!claimRes.ok) {
     const detail = (await claimRes.text()).replace(/\s+/g, " ").slice(0, 160);
     return NextResponse.json({ ok: false, error: `read commands failed: ${detail}` }, { status: 502, headers: noStore });
   }
-  const pending = (await readJson<BusRow[]>(claimRes)) ?? [];
+  const allCommands = (await readJson<BusRow[]>(claimRes)) ?? [];
+  const closed = ["done", "running", "executed", "cancelled"];
+  const pending = allCommands.filter((row) => !closed.includes(String(row.status ?? "").trim().toLowerCase()));
   if (pending.length === 0) {
-    return NextResponse.json({ ok: true, handled: 0, note: "no unread owner command" }, { headers: noStore });
+    const seen: Record<string, number> = {};
+    for (const row of allCommands) {
+      const key = String(row.status ?? "null");
+      seen[key] = (seen[key] ?? 0) + 1;
+    }
+    return NextResponse.json(
+      { ok: true, handled: 0, note: "no open owner command", debug: { owner_command_rows: allCommands.length, statuses: seen } },
+      { headers: noStore },
+    );
   }
 
   const command = pending[0];
