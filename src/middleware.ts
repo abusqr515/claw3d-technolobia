@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 
 // OAuth gate: only the owner's Google account gets through. Cookie tq_sess is
 // base64url(payload).base64url(HMAC-SHA256(payload, SESSION_SECRET)).
-const PUBLIC = ['/auth/login', '/auth/callback', '/_next', '/favicon.ico', '/healthz'];
+// The agent path authenticates with its own key header and only touches
+// office_tasks, so it is not part of the browser session gate. The route
+// itself fails closed when the key is missing or wrong.
+const PUBLIC = ['/auth/login', '/auth/callback', '/_next', '/favicon.ico', '/healthz', '/api/office/agent-tasks'];
 
 function b64urlToBytes(s: string): Uint8Array {
   const b = atob(s.replace(/-/g, '+').replace(/_/g, '/'));
