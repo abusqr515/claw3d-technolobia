@@ -17,6 +17,17 @@ export const dynamic = "force-dynamic";
 
 const dbUrl = () => String(process.env.SUPABASE_URL ?? "").trim().replace(/\/+$/, "");
 const dbKey = () => String(process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
+
+const headers = (extra: Record<string, string> = {}) => ({
+  apikey: dbKey(),
+  Authorization: `Bearer ${dbKey()}`,
+  "Accept-Profile": "public",
+  "Content-Profile": "public",
+  "Content-Type": "application/json",
+  ...extra,
+});
+
+const noStore = { "Cache-Control": "no-store" } as const;
 const sha256Hex = async (value: string) => {
   const data = new TextEncoder().encode(value);
   const digest = await crypto.subtle.digest("SHA-256", data);
