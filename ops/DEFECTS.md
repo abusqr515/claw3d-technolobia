@@ -96,3 +96,48 @@ done
 الـ`div` جوه `<article>`، بارتفاع **50px**، `overflow: hidden`، و`innerHTML` **فاضي**، وبيقع بين العنوان والمقدمة. في لقطة الشاشة ظهر فيه محتوى إعلاني مقصوص من فوق.
 
 **الإصلاح المطلوب:** السلوط تتملي فعلًا لما يكون فيه إعلان، وتختفي (تتطوى) لما مفيش — مش تفضل مساحة ميتة. **الإعلانات ممنوع تتشال**؛ المطلوب إن السلوط تشتغل، مش تختفي دائمًا.
+
+---
+
+## D-04 · P1 · `main` مش لايف: النشر على Render يدوي والافتراضي مقفول
+
+**القاعدة:** بعد أي رفعة، الـsha اللي على الخدمة هو الحقيقة، مش `main`.
+
+**الدليل** (12/12/2026): تلات كوميتات على `main` (`0fed4d1` 11:54Z · `db184f3` 11:55Z · `2f6645b` 11:55Z) قعدوا **ساعة** مش منشورين، والخدمة كانت لسه على `b9c1192` (رفعة يدوية من ٥٠ دقيقة). صفحة الخدمة نفسها بتقول:
+```
+Auto-Deploy has been disabled to prevent accidental deploys. This service was deployed with a specific commit.
+```
+بعد Manual Deploy: الرفعة `dep-dceje4egekts73c39q90` على `2f6645b`، الحالة **Live** الساعة 14:01 EET.
+
+**الأثر:** أي وكيل بيفترض إن `main` = لايف بيقيس نسخة قديمة ويقول «شغال».
+
+**الحالة:** مفتوح. **فتح Auto-Deploy قرار المالك، مش قرار وكيل.**
+
+---
+
+## D-05 · P1 · جدولين بنفس الاسم في سكيماين — والخطأ بيبان كـ«فاضي»
+
+**الدليل** (بمفتاح `publishable`، `$U = https://owtyisonvbcskfzvlznw.supabase.co/rest/v1`):
+```
+GET $U/agent_messages?select=*&limit=1        + Accept-Profile: public → 404 PGRST205 "Could not find the table 'public.agent_messages'"
+GET $U/agent_messages?select=id&order=id.desc + Accept-Profile: office → 401 42501 "permission denied for table agent_messages"
+GET $U/office_tasks?select=*&limit=1          + Accept-Profile: public → 200  (12 columns incl. assigned_agent)
+GET $U/office_tasks?select=*&limit=1          + Accept-Profile: office → 401 42501 "permission denied for table office_tasks"
+GET $U/office_tasks?select=...&assigned_agent=eq.E05 + Accept-Profile: office → 400 42703 "column office_tasks.assigned_agent does not exist"
+```
+**الأثر:** الباص (`agent_messages`) في `office` بس. صفوف المهام (`office_tasks`) في `public` بس. أي استعلام على `office_tasks` ببروفايل `office` بيرجع خطأ، ولو الكود بيبلعه بيرجع **قائمة فاضية** والنظام يقول «تمام». ده تفسير «صفر صفوف» اللي شفناه.
+
+**الإصلاح:** `aac155f` — مجموعتين headers: `headers()` (office) للباص، `publicHeaders()` (`Accept-Profile: public`) لقراءات `office_tasks` و`approval_requests`. وأي فشل بيرجع صف نتيجة فيه كود الخطأ ونصه، مش قائمة فاضية.
+
+**الحالة:** اتصلح في الكود، **ومش متحقق بتشغيل** (محتاج أول run للمنفّذ).
+
+---
+
+## D-06 · P2 · منفّذ أوامر موجود على الورق ومقفول في الواقع
+
+**الدليل:** `src/app/auth/login-agent-command/route.ts` موجود على `main` ومنشور (`curl $O/auth/login-agent-command` → `401 {"error":"unauthorized"}`)، بس `.github/workflows/office-agent-commands.yml` كان `workflow_dispatch` فقط بلا `schedule`. النتيجة: Actions فيها ١٣ run، آخرهم `48965771594` من `10:55:47Z` فاشل، **وصفر صفوف نتيجة**.
+الـschedule اتفتح في `2f6645b` (`cron: "*/5 * * * *"`)، والساعة 14:07 لسه مفيش run جديد اتعمل من الـcron.
+
+**القاعدة:** «موجود» يعني فيه صف نتيجة مكتوب، مش راوت بيرد ٤٠١.
+
+**الحالة:** مفتوح لحد أول تشغيل ناجح.
