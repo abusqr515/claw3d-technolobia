@@ -63,7 +63,10 @@ export function OwnerCommandPanel() {
 
   useEffect(() => {
     void load();
-    const timer = setInterval(() => void load(), 4000);
+    // The office database has a daily read ceiling. A 4s poll is 900 reads an hour
+    // (21,600 a day) for a panel the owner opens in bursts, so the interval is a
+    // minute and the panel refreshes immediately after the owner sends something.
+    const timer = setInterval(() => void load(), 60_000);
     return () => clearInterval(timer);
   }, [load]);
 
