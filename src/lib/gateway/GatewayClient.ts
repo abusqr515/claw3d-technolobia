@@ -39,6 +39,10 @@ const gatewayDebugLog = (message: string, details?: Record<string, unknown>) => 
 };
 import { probeCustomRuntime } from "@/lib/runtime/custom/http";
 
+// Last lastKnownGood we actually wrote, so an unchanged reconnect is not a write.
+let lastWrittenLastKnownGood: string | null = null;
+
+
 export type ReqFrame = {
   type: "req";
   id: string;
@@ -969,16 +973,19 @@ export const useGatewayConnection = (
           : "openclaw";
       setDetectedAdapterType(nextDetectedAdapterType);
       setHasLastKnownGoodState(nextDetectedAdapterType === selectedAdapterType);
-      // Flush immediately (debounce=0) so lastKnownGood survives a quick refresh.
-      settingsCoordinator.schedulePatch({
-        gateway: {
-          lastKnownGood: {
-            url: gatewayUrl.trim(),
-            token: token || undefined,
-            adapterType: nextDetectedAdapterType,
-          },
-        },
-      }, 0);
+      // Flush immediately (debounce=0) so lastKnownGood survives a quick refresh,
+      // but only when it actually changed: every reconnect used to PUT the same
+      // values again, which is a silent write the owner never asked for.
+      const nextLastKnownGood = {
+        url: gatewayUrl.trim(),
+        token: token || undefined,
+        adapterType: nextDetectedAdapterType,
+      };
+      const lastKnownGoodSignature = JSON.stringify(nextLastKnownGood);
+      if (lastKnownGoodSignature !== lastWrittenLastKnownGood) {
+        lastWrittenLastKnownGood = lastKnownGoodSignature;
+        settingsCoordinator.schedulePatch({ gateway: { lastKnownGood: nextLastKnownGood } }, 0);
+      }
       gatewayDebugLog("connect:success", {
         selectedAdapterType,
         detectedAdapterType: nextDetectedAdapterType,
