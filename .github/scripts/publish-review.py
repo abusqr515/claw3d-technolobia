@@ -139,7 +139,7 @@ def review(url: str, prices: set) -> dict:
     if broken:
         reasons.append(f"{len(broken)} لينك مكسور ({broken[0]})")
     if em_dashes:
-        reasons.append(f"{em_dashes} شرطة طويلة (—)")
+        reasons.append(f"{em_dashes} شرطة طويلة (—) في النص الظاهر")
     if brand:
         reasons.append(f"تهجئة براند: {' · '.join(brand)}")
     if stray_prices:
@@ -279,13 +279,14 @@ def main() -> int:
             f"agent-review url={target} verdict={result['verdict']} "
             f"links={numbers.get('links', 0)} broken={numbers.get('broken', 0)} blocked={numbers.get('blocked', 0)} "
             f"em={numbers.get('em_dash', 0)} brand={numbers.get('brand', 0)} latin={numbers.get('latin_in_arabic', 0)} "
-            f"price_stray={numbers.get('stray_prices', 0)} overflow=unchecked numbers_sourced=prices_only"
+            f"price_stray={numbers.get('stray_prices', 0)} overflow=unchecked numbers_sourced=prices_only "
+            f"scope=visible_text_after_strip_script_style location=visible_text"
         )
         if result.get("warnings"):
             source += " warnings=" + " | ".join(result["warnings"])[:200]
 
         print(f"{result['verdict']} {target} {numbers}")
-        answer = post_row({"title": title, "assignedAgent": AGENT, "status": "Done", "source": source, "metric": "review_result", "subjectKey": path, "measuredNumber": 1 if head == "عدّى" else 0})
+        answer = post_row({"title": title, "assignedAgent": AGENT, "status": "Done", "source": source, "metric": "review_result", "subjectKey": target, "measuredNumber": 1 if head == "عدّى" else 0})
         print(f"office answer: {answer}")
         if answer.get("ok") and answer.get("verified"):
             written += 1
