@@ -127,15 +127,15 @@ const answerWhatIsStopped = async (): Promise<{ ok: boolean; output: string; num
   };
 };
 
-const writeResult = async (commandId: number, commandText: string, ok: boolean, output: string, numbers: Record<string, unknown>) => {
+const writeResult = async (fromAgent: string, commandId: number, commandText: string, ok: boolean, output: string, numbers: Record<string, unknown>) => {
   const res = await fetch(`${dbUrl()}/rest/v1/agent_messages`, {
     method: "POST",
     headers: headers({ Prefer: "return=representation" }),
     body: JSON.stringify({
-      from_agent: "OFFICE",
+      from_agent: fromAgent,
       to_agent: "OWNER",
       message_type: "command_result",
-      payload: { command_id: commandId, command: commandText, ok, output, numbers },
+      payload: { command_id: commandId, command: commandText, ok, output, numbers, reader: "office-command-reader" },
       status: "Sent",
       in_reply_to: commandId,
     }),
@@ -201,7 +201,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: `read results failed: ${detail}` }, { status: 502, headers: noStore });
   }
   const answered = new Set(((await readJson<BusRow[]>(resultsRes)) ?? []).map((row) => Number(row.in_reply_to)));
-  const pending = allCommands.filter((row) => !answered.has(Number(row.id)));
+  const pending = allCommands.filter((row) => {
+    if (answered.has(Number(row.id))) return false;
+    const payload = row.payload ?? {};
+    return payload.is_test !== true;
+  });
   if (pending.length === 0) {
     const seen: Record<string, number> = {};
     for (const row of allCommands) {
@@ -226,7 +230,8 @@ export async function POST(request: Request) {
     result = { ok: false, output: "الأمر ده مش مدعوم بعد", numbers: {} };
   }
 
-  const written = await writeResult(command.id, commandText, result.ok, result.output, result.numbers);
+  const replyAs = String(command.to_agent ?? "").trim() || "W01";
+  const written = await writeResult(replyAs, command.id, commandText, result.ok, result.output, result.numbers);
 
   if (!written.written) {
     return NextResponse.json(
