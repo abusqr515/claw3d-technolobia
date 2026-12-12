@@ -45,6 +45,7 @@ export function OfficeTasksLivePanel() {
   const [state, setState] = useState<RealtimeState>("connecting");
   const [lastEventAt, setLastEventAt] = useState<number | null>(null);
   const [error, setError] = useState<string>("");
+  const [collapsed, setCollapsed] = useState(false);
   const seen = useRef<Set<string>>(new Set());
 
   const load = useCallback(async () => {
@@ -95,13 +96,23 @@ export function OfficeTasksLivePanel() {
     >
       <div className="flex items-center justify-between gap-2">
         <span className="font-bold">مهام المقر</span>
-        <span className={`rounded-full px-2 py-[2px] text-[9px] font-bold ${STATE_COLOR[state]}`}>{badge}</span>
+        <span className="flex items-center gap-1">
+          <span className={`rounded-full px-2 py-[2px] text-[9px] font-bold ${STATE_COLOR[state]}`}>{badge}</span>
+          <button
+            type="button"
+            onClick={() => setCollapsed((value) => !value)}
+            aria-label={collapsed ? "توسيع مهام المقر" : "طي مهام المقر"}
+            className="rounded border border-white/15 px-1 text-[10px] leading-none text-amber-100/80 hover:bg-white/10"
+          >
+            {collapsed ? "＋" : "−"}
+          </button>
+        </span>
       </div>
-      <div className="mt-1 flex items-center justify-between text-[9px] text-amber-200/70">
+      <div className={collapsed ? "hidden" : "mt-1 flex items-center justify-between text-[9px] text-amber-200/70"}>
         <span>آخر تحديث: {lastLabel}</span>
         <span>{tasks.length} صف</span>
       </div>
-      <ul className="mt-2 max-h-[34vh] space-y-1 overflow-y-auto">
+      <ul className={collapsed ? "hidden" : "mt-2 max-h-[34vh] space-y-1 overflow-y-auto"}>
         {tasks.length === 0 ? (
           <li className="rounded-md bg-white/5 px-2 py-1 text-[10px] text-amber-100/60">مفيش مهام بعد</li>
         ) : (
@@ -118,7 +129,7 @@ export function OfficeTasksLivePanel() {
           ))
         )}
       </ul>
-      {state !== "subscribed" && error ? (
+      {!collapsed && state !== "subscribed" && error ? (
         <div className="mt-1 truncate text-[8px] text-rose-300/70" title={error}>
           {error}
         </div>
