@@ -7,3 +7,9 @@
 ALTER TABLE public.audit_log DROP CONSTRAINT audit_log_action_check;
 ALTER TABLE public.audit_log ADD CONSTRAINT audit_log_action_check
   CHECK (action = ANY (ARRAY['read'::text, 'write'::text, 'update'::text, 'publish'::text, 'refuse'::text]));
+
+-- WHO ASKED: main, 2026-12-12 15:49 EET, after a correction to a research row
+-- needed an honest action name. Recorded here because widening a CHECK is a
+-- schema decision, not a code detail: it has to be readable later without asking anyone.
+-- NEW LIST (read back from the database after applying):
+--   action = read | write | update | publish | refuse
