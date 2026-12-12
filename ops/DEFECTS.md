@@ -31,16 +31,26 @@ curl -sS https://technolobia-hub.pages.dev/sitemap.xml | grep -o '<loc>' | wc -l
 ```
 → **96** الساعة 00:32 → **101** الساعة 02:31 بعد الرفعة (6 `<loc>` مضافين، 1 متشال).
 
-الرئيس ذكر إن 4 مسارات لسه برّه الماب: `/pricing` و٣ `/menu/demo-*`. **القياس بيقول حاجة تانية، ومكتوبة زي ما هي:**
+**صفحات شغالة برّه الماب = ٣، مش ٤ ومش صفر.** القياس (12/12/2026 02:34):
 ```
-curl -sS -o /dev/null -D - https://technolobia-hub.pages.dev/pricing      # 301 -> https://technolobia-services.pages.dev/pricing
+for p in demo-crepes demo-grill demo-seafood; do
+  printf '%s ' "$p"; curl -sSL -o /dev/null -w '%{http_code}\n' "https://technolobia-hub.pages.dev/menu/$p/"
+done
 ```
-`/pricing` على hub = **301** لصفحة **موجودة** في ماب services، فمش صفحة ناقصة من الماب — دي إحالة.
+→ `200 200 200` — التلاتة شغالة على hub.
+
 ```
-curl -sS -o /dev/null -w '%{http_code}' https://technolobia-hub.pages.dev/menu/demo-1   # 404
-curl -sS -o /dev/null -w '%{http_code}' https://technolobia-services.pages.dev/menu/demo-1  # 404
+grep -c demo-crepes  <(curl -sS https://technolobia-hub.pages.dev/sitemap.xml)   # 0
+grep -c demo-crepes  <(curl -sS https://technolobia-services.pages.dev/sitemap.xml)  # 0
 ```
-التلاتة `/menu/demo-1..3` بترجّع **404 على المضيفين الاتنين**، ومفيش صفحة على hub أو services بتوصلها. يعني مش «صفحات برّه الماب» — دي مسارات مش موجودة أصلًا. محتاجة الـURL الصح قبل ما تتسجل.
+→ التلاتة **مش في ماب hub ولا ماب services**. و`/menus/` (وهي في الماب، 200) بتوصل للتلاتة بلينكات كاملة، يعني صفحات حقيقية متوصّلة داخليًا وجوجل مش شايفها من الماب.
+
+**و`/pricing` مش من الناقص:** على hub بترجّع **301** إلى `https://technolobia-services.pages.dev/pricing`، والصفحة دي **موجودة** في ماب services.
+```
+curl -sS -o /dev/null -D - https://technolobia-hub.pages.dev/pricing   # 301 -> services/pricing (في الماب)
+```
+
+**تصحيح سابق:** كنت كتبت في نسخة أولى من السجل `demo-1..3` — دي كانت أسماء مختصرة من عندي مش المسارات الحقيقية. المسارات الصح هي اللي فوق.
 
 ### (ج) سايت ماب services — مفتوح (مقيس)
 ```
