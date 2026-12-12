@@ -47,7 +47,7 @@ def get(url: str, limit: int = 400_000) -> tuple[int, str]:
 
 def office_rows() -> list:
     req = urllib.request.Request(
-        f"{OFFICE}/auth/login-agent-read?agent={AGENT}&limit=1",
+        f"{OFFICE}/auth/login-agent-read?agent={AGENT}&limit=20",
         headers={"x-office-agent-key": KEY, "User-Agent": UA},
     )
     with urllib.request.urlopen(req, timeout=30) as response:
@@ -99,13 +99,18 @@ def main() -> int:
         print(f"::error::could not read the stored cursor: {error}")
         return 1
 
+    # Only this agent's own rows carry the cursor; other work on the same seat
+    # must not be mistaken for one.
+    ours = [row for row in rows if str(row.get("source_url") or "").startswith("agent-downloads")]
     cursor = 0
-    if rows:
-        match = re.search(r"next=(\d+)", rows[0].get("source_url") or "")
+    if ours:
+        match = re.search(r"next=(\d+)", ours[0].get("source_url") or "")
         if not match:
-            print(f"::error::newest row has no next= cursor: {rows[0].get('source_url')!r}")
+            print(f"::error::newest guard row has no next= cursor: {ours[0].get('source_url')!r}")
             return 1
         cursor = int(match.group(1))
+    else:
+        print("no earlier guard row; starting the slice at the beginning")
 
     try:
         _, sitemap = get(f"{STORE}/sitemap.xml")
