@@ -38,7 +38,7 @@ async function audit(row: Record<string, unknown>) {
 export async function POST(req: NextRequest) {
   const key = req.headers.get('x-agent-key') || ''
   if (!AGENT_KEY || key !== AGENT_KEY) {
-    await audit({ actor: 'unknown', action: 'refuse', target: 'measure', result: 'refused', error: 'bad agent key' })
+    await audit({ actor: 'main', action: 'refuse', target: 'measure', result: 'refused', error: 'bad agent key' })
     return json(401, { error: 'unauthorized' })
   }
 
@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
   try {
     body = (await req.json()) as Record<string, unknown>
   } catch {
-    await audit({ actor: 'agent', action: 'refuse', target: 'measure', result: 'refused', error: 'body not JSON' })
+    await audit({ actor: 'main', action: 'refuse', target: 'measure', result: 'refused', error: 'body not JSON' })
     return json(400, { error: 'body must be JSON' })
   }
 
@@ -59,11 +59,11 @@ export async function POST(req: NextRequest) {
   const reading = body.reading ? String(body.reading).trim() : null
 
   if (!seat || !metric || !subjectKey) {
-    await audit({ actor: 'agent', action: 'refuse', target: 'measure', result: 'refused', error: 'missing seat/metric/subject_key' })
+    await audit({ actor: 'main', action: 'refuse', target: 'measure', result: 'refused', error: 'missing seat/metric/subject_key' })
     return json(400, { error: 'seat, metric and subject_key are required' })
   }
   if (typeof measuredNumber !== 'number' || !Number.isFinite(measuredNumber)) {
-    await audit({ actor: 'agent', action: 'refuse', target: `measure:${seat}:${metric}`, result: 'refused', error: 'measured_number is not a number' })
+    await audit({ actor: 'main', action: 'refuse', target: `measure:${seat}:${metric}`, result: 'refused', error: 'measured_number is not a number' })
     return json(400, { error: 'measured_number must be a finite number; unmeasured rows are not written here' })
   }
 
@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
     `office_tasks?select=id,created_at&assigned_agent=eq.${encodeURIComponent(seat)}&metric=eq.${encodeURIComponent(metric)}&subject_key=eq.${encodeURIComponent(subjectKey)}&voided_at=is.null&order=created_at.desc&limit=1`,
   )
   if (!prevRes.ok) {
-    await audit({ actor: 'agent', action: 'refuse', target: `measure:${seat}:${metric}`, result: 'error', error: `prev lookup ${prevRes.status}` })
+    await audit({ actor: 'main', action: 'refuse', target: `measure:${seat}:${metric}`, result: 'error', error: `prev lookup ${prevRes.status}` })
     return json(502, { error: 'could not read previous rows' })
   }
   const prevRows = (await prevRes.json()) as Array<{ id: string }>
@@ -99,14 +99,14 @@ export async function POST(req: NextRequest) {
   })
   if (!insRes.ok) {
     const detail = (await insRes.text()).slice(0, 400)
-    await audit({ actor: 'agent', action: 'refuse', target: `measure:${seat}:${metric}`, result: 'error', error: `insert ${insRes.status}: ${detail}` })
+    await audit({ actor: 'main', action: 'refuse', target: `measure:${seat}:${metric}`, result: 'error', error: `insert ${insRes.status}: ${detail}` })
     return json(502, { error: 'insert failed', detail })
   }
   const inserted = (await insRes.json()) as Array<{ id: string }>
   const id = inserted[0]?.id ?? null
 
   await audit({
-    actor: 'agent',
+    actor: 'main',
     action: 'write',
     target: `office_tasks:${id}`,
     after: { seat, metric, subject_key: subjectKey, measured_number: measuredNumber, supersedes },
