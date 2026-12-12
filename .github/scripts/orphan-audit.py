@@ -24,7 +24,7 @@ SITES = [s.strip() for s in os.environ.get(
     "https://technolobia-hub.pages.dev,https://technolobia-services.pages.dev,"
     "https://technolobia-tools.pages.dev,https://technolobia-store.pages.dev",
 ).split(",") if s.strip()]
-MAX_PAGES = int(os.environ.get("MAX_PAGES", "700"))
+MAX_PAGES = int(os.environ.get("MAX_PAGES", "1500"))
 
 UA = "technolobia-office-agent/1"
 LOC_RE = re.compile(r"<loc>\s*([^<\s]+)\s*</loc>")
