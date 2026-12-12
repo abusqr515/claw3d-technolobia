@@ -1,0 +1,68 @@
+name: office db keepalive
+
+# Zero-cost heartbeat for the office database.
+#
+# Every 10 minutes this writes one row into public.keepalive and then reads it
+# back by id. A green run therefore means: the database accepted a write AND
+# returned the row. A red run means the database is down, paused, or refusing
+# writes — which is exactly the silent failure we must never have (Supabase
+# pauses free projects after a week without activity, and a paused project
+# looks like an empty office, not like an error).
+#
+# It uses the publishable (anon) key on purpose: that key can only insert and
+# read the keepalive table, nothing else. No service-role secret is stored here.
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  heartbeat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Write a heartbeat row, then read it back
+        env:
+          SUPABASE_URL: https://owtyisonvbcskfzvlznw.supabase.co
+          SUPABASE_KEY: sb_publishable_h24WG7zUsPmzf2lbh8F5ig_Oegaw_zM
+        run: |
+          set -euo pipefail
+          stamp="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          echo "heartbeat $stamp"
+
+          body="$(curl -sS --max-time 30 -X POST "$SUPABASE_URL/rest/v1/keepalive" \
+            -H "apikey: $SUPABASE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_KEY" \
+            -H "Content-Type: application/json" \
+            -H "Prefer: return=representation" \
+            -d "{\"note\":\"github-actions $stamp\"}")"
+          echo "insert response: $body"
+
+          id="$(printf '%s' "$body" | python3 -c 'import sys,json; d=json.load(sys.stdin); print(d[0]["id"] if d else "")')"
+          if [ -z "$id" ]; then
+            echo "::error::office database did not return the inserted keepalive row"
+            exit 1
+          fi
+          echo "wrote row id=$id"
+
+          rows="$(curl -sS --max-time 30 "$SUPABASE_URL/rest/v1/keepalive?select=id&id=eq.$id" \
+            -H "apikey: $SUPABASE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_KEY")"
+          echo "read-back response: $rows"
+
+          count="$(printf '%s' "$rows" | python3 -c 'import sys,json; print(len(json.load(sys.stdin)))')"
+          if [ "$count" != "1" ]; then
+            echo "::error::office database did not return the keepalive row on read-back"
+            exit 1
+          fi
+          echo "read-back ok: row $id is present"
+
+      - name: Say it loudly when the database is not answering
+        if: failure()
+        run: |
+          echo "::error title=Office database is not answering::The 10-minute heartbeat failed. Check the Supabase project (paused? key rotated? table missing?). The office screen will look empty while this is red."
+          exit 1
