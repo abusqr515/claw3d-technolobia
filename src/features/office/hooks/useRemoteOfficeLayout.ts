@@ -18,7 +18,7 @@ type UseRemoteOfficeLayoutResult = {
 export const useRemoteOfficeLayout = ({
   enabled,
   presenceUrl,
-  pollIntervalMs = 10_000,
+  pollIntervalMs = 60_000,
 }: UseRemoteOfficeLayoutParams): UseRemoteOfficeLayoutResult => {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -75,7 +75,7 @@ export const useRemoteOfficeLayout = ({
     void loadSnapshot();
     intervalId = window.setInterval(() => {
       void loadSnapshot();
-    }, Math.max(2_500, pollIntervalMs));
+    }, Math.max(10_000, pollIntervalMs));
     return () => {
       cancelled = true;
       if (intervalId !== null) {
