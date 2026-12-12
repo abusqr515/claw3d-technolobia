@@ -176,7 +176,7 @@ def main() -> int:
     )
 
     payload = json.dumps(
-        {"title": title, "assignedAgent": AGENT, "status": "Done", "source": detail}
+        {"title": title, "assignedAgent": AGENT, "status": "Done", "source": detail, "metric": "stray_prices", "measuredNumber": mentions}
     ).encode()
 
     req = urllib.request.Request(
