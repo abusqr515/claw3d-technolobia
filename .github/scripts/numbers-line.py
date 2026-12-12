@@ -68,10 +68,18 @@ def main() -> int:
 
     silent = [seat for seat in WORKING_SEATS if wrote.get(seat, 0) == 0]
 
+    # One row per seat: the newest. Summing every row of the day would count the
+    # same defect once per run and inflate the number the decision rests on.
+    newest = {}
+    for row in todays:
+        code = str(row.get("assigned_agent") or "?")
+        if code not in newest:
+            newest[code] = row
+
     broken = 0
     broken_urls = []
     unknown = 0
-    for row in todays:
+    for row in newest.values():
         source = str(row.get("source_url") or "")
         match = re.search(r"broken=(\d+)", source)
         if match:
@@ -105,7 +113,7 @@ def main() -> int:
         title = title[:187] + "..."
 
     source = (
-        f"agent-numbers rows_today={len(todays)} rows_read={len(rows)} "
+        f"agent-numbers rows_today={len(todays)} seats_reported={len(newest)} rows_read={len(rows)} "
         f"seats={','.join(f'{k}:{v}' for k, v in sorted(wrote.items())) or 'none'} "
         f"silent={','.join(silent) or 'none'} broken={broken} unknown={unknown} decision={slug}"
     )
